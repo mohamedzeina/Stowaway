@@ -317,6 +317,8 @@ import Testing
                                         currentUserID: Int(getuid()), apps: AppCatalog(LiveSystem()))
             .findingOrphans(exists: { FileManager.default.fileExists(atPath: $0) })
             .readingSignatures { LiveSystem().signature(atPath: $0) }
+            .readingRunStates(system: LiveSystem().launchdDomain("system").map(LaunchdDomain.parse),
+                              user: LiveSystem().launchdDomain("gui/\(getuid())").map(LaunchdDomain.parse))
         // No path is left with the dump's /Users/<user ID>.
         let paths = inventory.items.flatMap { [$0.plistPath, $0.bundlePath, $0.executablePath].compactMap { $0 } }
         #expect(!paths.contains { $0.hasPrefix("/Users/\(getuid())/") })
@@ -332,6 +334,7 @@ import Testing
         }
         for item in inventory.items {
             print("signer: \(item.name): \(item.signature.map { "\($0.kind) \($0.developerName ?? "")" } ?? "-")")
+            print("running: \(item.name): \(item.runState.map { "\($0)" } ?? "-")")
         }
         for item in inventory.items where item.isOrphan {
             print("left behind: \(item.name): \(item.missingFiles.map { "\($0.kind) \($0.path)" })")

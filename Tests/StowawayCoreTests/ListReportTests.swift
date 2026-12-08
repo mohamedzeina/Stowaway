@@ -65,7 +65,7 @@ import Testing
                             disposition: BTMDisposition(names: [], rawValue: 0xb), identifier: "2.com.example.opens")
         let inventory = Inventory.merge(dump: BTMDump(groups: [BTMUserGroup(uid: 501, uuid: "", records: [app])]), scan: LaunchdScan())
         let line = try #require(ListReport(inventory).text().split(separator: "\n").first { $0.hasPrefix("  Opens") })
-        #expect(columns(line) == ["Opens", "opens at login", "user", "on", "-"])
+        #expect(columns(line) == ["Opens", "opens at login", "user", "on", "-", "-"])
     }
 
     @Test func jsonRoundTrips() throws {
@@ -73,7 +73,7 @@ import Testing
         let json = try report.json()
         #expect(json.contains("\"includesDump\" : true"))
         #expect(json.contains("/Library/LaunchDaemons/"))   // slashes not escaped
-        let decoded = try JSONDecoder().decode(ListReport.self, from: Data(json.utf8))
+        let decoded = try ListReport.decode(Data(json.utf8))
         #expect(decoded == report)
         #expect(decoded.itemCount == 11)
     }
@@ -84,7 +84,7 @@ import Testing
         #expect(try item("8.org.example.cachewarmer", in: report).scope == "user")
         #expect(try named("com.example.unlisted", in: report).scope == "all users")
         let tunnel = try #require(report.text().split(separator: "\n").first { $0.contains("Harbor Tunnel") })
-        #expect(columns(tunnel) == ["Harbor Tunnel", "legacy daemon", "system", "on", "-", "/Library/LaunchDaemons/com.harborlabs.tunnel.daemon.plist"])
+        #expect(columns(tunnel) == ["Harbor Tunnel", "legacy daemon", "system", "on", "-", "-", "/Library/LaunchDaemons/com.harborlabs.tunnel.daemon.plist"])
     }
 
     @Test func mentionsOtherUsersItems() {

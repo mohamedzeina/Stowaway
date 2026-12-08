@@ -34,6 +34,9 @@ public protocol System: Sendable {
     /// Who signed the program or bundle at `path` (SW-21); `nil` if it
     /// can't be read.
     func signature(atPath path: String) -> Signature?
+    /// What `launchctl print <name>` prints for a launchd domain (`system`,
+    /// `gui/501`); `nil` if it can't be read (SW-24).
+    func launchdDomain(_ name: String) -> String?
 }
 
 public enum SystemError: Error, Equatable, CustomStringConvertible {
@@ -77,6 +80,10 @@ public struct LiveSystem: System {
 
     public func fileExists(atPath path: String) -> Bool {
         FileManager.default.fileExists(atPath: path)
+    }
+
+    public func launchdDomain(_ name: String) -> String? {
+        try? Self.run("/bin/launchctl", ["print", name])
     }
 
     public func applicationPath(forBundleIdentifier bundleIdentifier: String) -> String? {
@@ -176,6 +183,8 @@ extension Inventory {
         return inventory
             .findingOrphans(exists: { system.fileExists(atPath: $0) })
             .readingSignatures { system.signature(atPath: $0) }
+            .readingRunStates(system: system.launchdDomain("system").map(LaunchdDomain.parse),
+                              user: system.launchdDomain("gui/\(system.userID)").map(LaunchdDomain.parse))
     }
 
     /// A failure whose message mentions cancelling is the user saying no to

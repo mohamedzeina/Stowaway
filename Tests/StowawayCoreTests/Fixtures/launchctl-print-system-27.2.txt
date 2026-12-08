@@ -1,0 +1,15 @@
+system = {
+	type = system
+	handle = 0
+	active count = 3
+
+	services = {
+		     587      - 	com.harborlabs.tunnel.daemon
+		       0      - 	org.example.backupd
+		       1      - 	com.apple.launchd.root
+	}
+
+	disabled services = {
+		"com.harborlabs.tunnel.helper" => disabled
+	}
+}

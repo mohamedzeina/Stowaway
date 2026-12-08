@@ -1,0 +1,44 @@
+gui/501 = {
+	type = login
+	handle = 100001
+	active count = 6
+	service count = 6
+	creator = loginwindow[400]
+	session = Aqua
+	security context = {
+		uid = 501
+		asid = 100001
+	}
+
+	bringup time = 100 ms
+
+	environment = {
+		SSH_AUTH_SOCK => /var/run/com.apple.launchd.example/Listeners
+	}
+
+	services = {
+		     812      - 	org.example.cachewarmer
+		       0      0 	com.example.lanternnotes.launcher
+		     733      - 	com.example.lanternnotes.sync
+		       0     78 	com.oldmeet.updater
+		    1444      - 	application.com.example.lanternnotes.5536353.34158641
+		     731      - 	com.apple.syncdefaultsd
+	}
+
+	unmanaged processes = {
+		com.apple.xpc.launchd.unmanaged.loginwindow.400 = {
+			active count = 1
+		}
+	}
+
+	endpoints = {
+	}
+
+	disabled services = {
+		"com.example.lanternnotes.launcher" => enabled
+		"com.oldmeet.updater" => disabled
+		"com.example.weird" => sometimes
+	}
+
+	properties = login | bootstrapper | has-exited
+}

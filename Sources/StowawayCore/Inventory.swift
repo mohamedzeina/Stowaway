@@ -48,6 +48,9 @@ public struct BackgroundItem: Sendable, Equatable, Identifiable {
     /// Who signed `signedPath` (SW-21); `nil` until
     /// `Inventory.readingSignatures` has looked, or if it couldn't be read.
     public var signature: Signature?
+    /// Whether it's running now (SW-24); `nil` when it can't be known or
+    /// doesn't apply (plug-ins).
+    public var runState: RunState?
 
     public init(id: String, name: String, kind: BTMItemType.Kind, isLegacy: Bool, uids: [Int] = [],
                 record: BTMRecord? = nil, job: LaunchdJob? = nil, plistPath: String? = nil,

@@ -41,6 +41,11 @@ public struct ListReport: Sendable, Equatable, Codable {
         public var signer: Signer?
         /// What it does, in plain words (SW-23).
         public var summary: String
+        /// `running`, `not running` or `not loaded`; `nil` when unknown (SW-24).
+        public var running: String?
+        public var pid: Int?
+        /// When it last ran, from the BTM dump.
+        public var lastUsed: Date?
     }
 
     public struct Signer: Sendable, Equatable, Codable {
@@ -109,7 +114,15 @@ public struct ListReport: Sendable, Equatable, Codable {
     public func json() throws -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        encoder.dateEncodingStrategy = .iso8601
         return String(decoding: try encoder.encode(self), as: UTF8.self) + "\n"
+    }
+
+    /// Read what `json()` wrote.
+    public static func decode(_ data: Data) throws -> ListReport {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode(ListReport.self, from: data)
     }
 
     /// Grouped by owner, one line per item: name, kind, state, file.
@@ -139,14 +152,16 @@ public struct ListReport: Sendable, Equatable, Codable {
             }
             for item in group.items {
                 let file = item.plist ?? item.bundle ?? item.executable ?? ""
-                var line = "  " + pad(item.name, nameWidth) + "  " + pad(kindLabel(item), kindWidth) + "  " + pad(item.scope, scopeWidth) + "  " + pad(item.state, 8) + "  " + pad(signerLabel(item), signerWidth) + "  " + file
+                var line = "  " + pad(item.name, nameWidth) + "  " + pad(kindLabel(item), kindWidth) + "  " + pad(item.scope, scopeWidth) + "  " + pad(item.state, 8) + "  " + pad(item.running ?? "-", 11) + "  " + pad(signerLabel(item), signerWidth) + "  " + file
                 if let problem = item.problem { line += " (\(problem))" }
                 if !item.missing.isEmpty {
                     line += "  ← left behind: " + item.missing.map { "\($0.kind) gone (\($0.path))" }.joined(separator: ", ")
                 }
                 while line.hasSuffix(" ") { line.removeLast() }
                 lines.append(line)
-                lines.append("      " + item.summary)
+                var summary = item.summary
+                if let lastUsed = item.lastUsed { summary += " Last ran \(day(lastUsed))." }
+                lines.append("      " + summary)
             }
         }
         if !launchdProblems.isEmpty {
@@ -165,6 +180,14 @@ public struct ListReport: Sendable, Equatable, Codable {
             lines.append("\(dumpWarnings.count) line\(dumpWarnings.count == 1 ? "" : "s") of the BTM dump couldn't be read; see --json.")
         }
         return lines.joined(separator: "\n") + "\n"
+    }
+
+    /// "2026-12-08", in the Mac's time zone.
+    private func day(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: date)
     }
 
     /// At most 30 characters, so the paths stay on screen.
@@ -242,7 +265,16 @@ extension ListReport.Item {
                       return ListReport.Signer(kind: kind, team: signature.teamIdentifier, developer: signature.developerName,
                                                certificate: signature.certificateName)
                   },
-                  summary: item.summary)
+                  summary: item.summary,
+                  running: item.runState.map {
+                      switch $0 {
+                      case .running: "running"
+                      case .notRunning: "not running"
+                      case .notLoaded: "not loaded"
+                      }
+                  },
+                  pid: item.runState.flatMap { if case let .running(pid) = $0 { pid } else { nil } },
+                  lastUsed: item.lastUsed)
     }
 }
 

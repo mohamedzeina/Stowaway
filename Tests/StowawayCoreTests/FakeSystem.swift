@@ -14,6 +14,7 @@ final class FakeSystem: System, @unchecked Sendable {
     private var apps: [AppInfo] = []
     private var installed: Set<String> = []
     private var signatures: [String: Signature] = [:]
+    private var domains: [String: String] = [:]
     private var dump: Result<String, SystemError> = .failure(.couldNotRun("sfltool dumpbtm", reason: "no dump in this test"))
     private var dumpCalls = 0
 
@@ -55,6 +56,9 @@ final class FakeSystem: System, @unchecked Sendable {
     func setDump(_ result: Result<String, SystemError>) { locked { dump = result } }
 
     func setSignature(_ signature: Signature, at path: String) { locked { signatures[path] = signature } }
+
+    /// What `launchctl print <name>` prints.
+    func setLaunchdDomain(_ name: String, _ text: String) { locked { domains[name] = text } }
 
     var dumpCallCount: Int { locked { dumpCalls } }
 
@@ -106,6 +110,10 @@ final class FakeSystem: System, @unchecked Sendable {
 
     func signature(atPath path: String) -> Signature? {
         locked { signatures[path] }
+    }
+
+    func launchdDomain(_ name: String) -> String? {
+        locked { domains[name] }
     }
 
     // MARK: Helpers (call with the lock held)
