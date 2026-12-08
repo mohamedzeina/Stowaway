@@ -6,7 +6,7 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done
 
 ## Now / next / later
 
-- **Now:** M0 is done: the package builds (SW-01), has tests (SW-02), CI (SW-03) and the app bundle (SW-04), and targets macOS 14 and later (SW-05). M1: the dump is parsed (SW-10); the launchd folders are read (SW-11); next is merging the two (SW-12).
+- **Now:** M0 is done: the package builds (SW-01), has tests (SW-02), CI (SW-03) and the app bundle (SW-04), and targets macOS 14 and later (SW-05). The icon is in (SW-34). M1: the dump is parsed (SW-10); the launchd folders are read (SW-11); next is merging the two (SW-12). Waiting on a decision: SW-17.
 - **Next:** M1, reading every background item, and M2, explaining each one.
 - **Later:** M3 app, M4 safe removal, M5 watching, M6 release.
 

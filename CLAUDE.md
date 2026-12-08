@@ -2,6 +2,14 @@
 
 Stowaway is a macOS app that shows what runs in the background on a Mac (the items behind System Settings → General → Login Items & Extensions), explains who each one belongs to, and removes the unwanted ones safely. See `IDEA.md` for the research behind it and `BACKLOG.md` for the plan. **`BACKLOG.md` is the source of truth for what's done and what's next.** It's a sibling project of Steadio (`../Steadio`), and follows the same layout and release process.
 
+## Where we left off (2026-12-09, end of session)
+
+- **Done:** M0 foundation (SW-01 to SW-05: package, tests, CI, app bundle, macOS 14 minimum). M1 so far: SW-10 parses `sfltool dumpbtm`, SW-11 reads the launchd folders. SW-34, the porthole icon, is in. SW-40 decided: removal of system-wide items uses an admin password prompt. 47 tests pass.
+- **Next:** SW-12, merging the BTM records with the launchd jobs into one `BackgroundItem` per real thing, then SW-13 (the `System` protocol and fake) and SW-14 (`stowaway list`).
+- **Open decision for Mohamed:** SW-17, when the app asks for the password that `sfltool dumpbtm` needs. Recommended: open with the launchd-folder list straight away and offer "Show everything" to run the dump on request, rather than asking on every launch.
+- **CI:** GitHub's macOS runners queued for a long time on 2026-12-08 and 2026-12-09; each push cancelled the waiting run. The last run that actually ran (`26af10d`) passed. Check the latest one at https://github.com/mohamedzeina/Stowaway/actions; everything passes locally.
+- **Found on this Mac, not committed:** 80 BTM records; 19 launchd jobs; two empty `<dict/>` plists from Google's old updater in `~/Library/LaunchAgents` (a real-world example for SW-22).
+
 ## Working agreements
 
 - **Commits:** small and meaningful, one logical step each, conventional style (`feat(core): …`, `fix: …`, `docs: …`, `build: …`), referencing the backlog item (`(SW-12)`). **No `Co-Authored-By` lines.** Tick the item in `BACKLOG.md` in the same commit. Push when a feature or milestone is done.
