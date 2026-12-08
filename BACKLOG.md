@@ -6,8 +6,8 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done
 
 ## Now / next / later
 
-- **Now:** M0 is done: the package builds (SW-01), has tests (SW-02), CI (SW-03) and the app bundle (SW-04), and targets macOS 14 and later (SW-05). The icon is in (SW-34). M1: the dump is parsed (SW-10); the launchd folders are read (SW-11) and merged with it (SW-12), all behind the `System` protocol (SW-13). `stowaway list` shows what System Settings shows (SW-14), with who each item runs for (SW-15). SW-17 decided: the password only on request.
-- **Next:** M1, reading every background item, and M2, explaining each one.
+- **Now:** M0 and M1 are done: `stowaway list` reads every background item, matches System Settings (SW-14), says who each runs for (SW-15) and falls back to the launchd folders without the password (SW-16). Next is M2, explaining each item, starting with owners (SW-20) and orphans (SW-22).
+- **Next:** M2, explaining each item.
 - **Later:** M3 app, M4 safe removal, M5 watching, M6 release.
 
 ## Scope
@@ -97,9 +97,9 @@ Done when `stowaway list` shows every item System Settings shows, with its type,
   - *Decision (2026-12-09):* show the current user's group and the system-wide ones (`-2`, `0`), as System Settings does; leave out other users' groups and say how many items they hold. On this Mac `-2` holds the LaunchDaemons, `0` only developer records and a parent app, and `501` everything else, including `/Library/LaunchAgents` (they run for each user who logs in).
   - *Done:* `Inventory.merge(currentUserID:)` drops other users' groups and sets `otherUsersItemCount`; `Inventory.read` passes `System.userID`. Each item has a `scope`: `user` (`~/Library/LaunchAgents`, items inside apps, apps that open at login), `allUsers` (`/Library/LaunchAgents`) or `system` (`/Library/LaunchDaemons`, root), shown as a column in `stowaway list` and in `--json`. M4 uses it to know when the admin password is needed. 4 tests.
   - *Checked by hand:* `stowaway list` on this Mac gives 10 system, 3 all users (XQuartz, Zoom ×2) and 6 user jobs, matching the folders. Other users' groups couldn't be checked here (one user on this Mac): covered by tests with a made-up `502` group.
-- [~] **SW-16 When the dump fails.** If `sfltool dumpbtm` fails, or the user cancels the password dialog, fall back to the launchd folders (SW-11) and say in the app why the list may be incomplete. Tests: the fake system returning an error, empty output, a cancelled password prompt.
+- [x] **SW-16 When the dump fails.** If `sfltool dumpbtm` fails, or the user cancels the password dialog, fall back to the launchd folders (SW-11) and say in the app why the list may be incomplete. Tests: the fake system returning an error, empty output, a cancelled password prompt.
   - *So far:* `Inventory.read` no longer throws. When the dump fails, is cancelled, prints nothing or prints nothing readable, it lists the launchd folders and sets `dumpProblem` (`DumpProblem`: cancelled, failed with the reason, empty, unreadable). A dump whose groups are all empty still counts as a dump. `stowaway list --all` says at the top why the full list is missing; `--json` has `dumpProblem` and prints it to standard error too. 7 tests (`SystemTests`).
-  - *Still to check:* what `sfltool dumpbtm` prints when the password dialog is cancelled. A cancel is recognized by "cancel" in its message, a guess until it's seen; if it says something else, it shows up as a failure with that message.
+  - *Checked by hand (2026-12-09):* Mohamed ran `stowaway list --all` and pressed Cancel: it said "the password dialog was cancelled" and listed the 19 folder jobs, so `sfltool`'s message does mention cancelling. Other failures show `sfltool`'s own message.
 - [x] **SW-17 When to ask for the password** (decision). `sfltool dumpbtm` needs one. Options: ask on every launch; or open with the launchd-folder list straight away and offer "Show everything" that runs the dump (and its password dialog) on request. The second looks better; check what the dialog says first, since it names `sfltool`, not Stowaway.
   - *Decision (2026-12-09):* **on request.** Stowaway opens with the launchd-folder list straight away (no password) and offers "Show everything", which runs the dump and its password dialog. The command line works the same way: `stowaway list` and `stowaway list --all`. Since the dialog names `sfltool`, the app should say just before it appears that the system will ask, and why (SW-35).
 
