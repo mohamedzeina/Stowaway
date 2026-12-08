@@ -6,7 +6,7 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done
 
 ## Now / next / later
 
-- **Now:** M0, M1 and M2 are done: `stowaway list` reads every background item as System Settings shows it, and explains each one: its owner (SW-20), signer (SW-21), whether it's left behind (SW-22), what it does (SW-23), whether it's running (SW-24) and, for common ones, a sourced note (SW-25). M3 has begun: the main window lists everything (SW-30) with a detail pane (SW-31).
+- **Now:** M0, M1 and M2 are done: `stowaway list` reads every background item as System Settings shows it, and explains each one: its owner (SW-20), signer (SW-21), whether it's left behind (SW-22), what it does (SW-23), whether it's running (SW-24) and, for common ones, a sourced note (SW-25). M3 has begun: the main window lists everything (SW-30) with a detail pane (SW-31), search and filters (SW-32).
 - **Next:** M3, the app.
 - **Later:** M3 app, M4 safe removal, M5 watching, M6 release.
 
@@ -133,10 +133,10 @@ Done when every item answers "whose is this, is it still needed, and what does i
 
 Done when the app can replace the Login Items & Extensions pane for understanding what's on your Mac.
 
-- [~] **SW-30 Main window.** Items grouped by owner, with icon, name, kind, state and badges (orphan, unsigned, runs as admin).
+- [x] **SW-30 Main window.** Items grouped by owner, with icon, name, kind, state and badges (orphan, unsigned, runs as admin).
   - *So far:* `ContentView.swift` and `AppModel.swift` in `StowawayApp`. The window opens with the list that needs no password and a line saying what's missing; "Show Everything…" first explains that macOS will ask for the password in a dialog naming `sfltool`, and that Stowaway only reads (SW-17), then reads the full list off the main thread. A cancelled dialog falls back to the folders and says so (SW-16). Groups have the owner app's own icon, its name and "App", "Developer" or "(guessed)"; rows the item's name, plain kind, running dot, plain-language summary (SW-23), known-item note (SW-25), On/Off, and badges: Left behind, Unexpected signer, Unsigned, Ad hoc, Runs as root, each with a tooltip. Files launchd ignores are listed at the end. Reload with ⌘R. The row facts (`badges`, `switchState`, group `title` and `subtitle`, `statusLine`, `Kind.displayName`) are in `StowawayCore/ItemDisplay.swift`, shared with `stowaway list`; 7 tests (`ItemDisplayTests`).
   - *Checked by hand:* opened the bundled app on this Mac and looked at a screenshot of its window: the 19 folder jobs grouped under Cloudflare WARP, Docker and the rest with their app icons, running dots matching `launchctl`.
-  - *Still to check:* Mohamed tries "Show Everything…" (password, then Cancel once) and looks over the full list.
+  - *Checked by Mohamed (2026-12-09):* "Show Everything…" with the password reads the full list in the window. The window's Cancel path wasn't tried. It uses the same `dumpProblem(for:)` that read his cancelled dialog correctly in `stowaway list --all`, and it's covered by the SW-16 tests.
 - [x] **SW-31 Detail pane.** Everything known about the selected item: files, signer, plist keys, last used, raw BTM record.
   - *Done:* `BackgroundItem.details(owner:)` in `StowawayCore/ItemDetails.swift` builds the sections: About (kind, who it runs for, switch, running now with the process ID or last exit status, last ran, owner and how it was guessed, where it was found, each badge explained), the known-item note with its sources, Files (plist, program, bundle, app, link destination, plist problem; missing ones marked), Signature, Launch settings (label, arguments, RunAtLoad, KeepAlive, interval, schedule, watched paths, other keys) and the raw BTM record, unknown fields included. Empty sections are left out. The app shows them in an inspector beside the list (⌥⌘I hides it), values selectable, paths and identifiers in monospace so they aren't hyphenated; the first item is selected on load. 5 tests (`ItemDetailsTests`).
   - *Checked by hand:* screenshot of the bundled app on this Mac with Cloudflare WARP's daemon selected: signer, Team ID, certificate and launch settings as `launchctl` and `codesign` report them. A hyphenated label ("ma-cos") led to showing identifiers as code.
