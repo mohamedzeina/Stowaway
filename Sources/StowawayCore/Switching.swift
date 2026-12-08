@@ -36,7 +36,8 @@ public struct SwitchPlan: Sendable, Equatable {
         switch direction {
         case .off:
             "It stops now and won't start again, even after a restart, until you switch it on. "
-                + "Nothing is deleted. Whatever relies on it may stop working while it's off."
+                + "Nothing is deleted. Whatever relies on it may stop working while it's off. "
+                + "System Settings keeps showing its app's switch as it was: that switch covers all of the app's items."
                 + (needsAdmin ? " It runs for the whole Mac, so macOS asks for an administrator password." : "")
         case .on:
             "launchd may start it again, as it did before it was switched off."

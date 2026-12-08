@@ -34,3 +34,4 @@ Stowaway is a macOS app that shows what runs in the background on a Mac (the ite
 - The launchd folders need no password to read. `LaunchdScan.scan` reads them (SW-11). Real Macs have empty `<dict/>` plists (Google's old updater leaves them), which launchd ignores.
 - The minimum is macOS 14 (SW-05), set in `Package.swift` and `scripts/Info.plist`; `check-app.sh` fails if they disagree.
 - Removal of system-wide items will use an admin password prompt, not a privileged helper (SW-40).
+- `launchctl disable` doesn't change System Settings' switch (checked 2026-12-09 on Usage's Helper Updater): System Settings has one switch per app or developer, and it stays as it was.

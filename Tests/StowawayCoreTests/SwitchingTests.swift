@@ -26,6 +26,7 @@ import Testing
         #expect(!plan.needsAdmin)
         #expect(plan.steps.map(\.arguments) == [["bootout", "gui/501/org.example.sync"], ["disable", "gui/501/org.example.sync"]])
         #expect(plan.explanation.contains("Nothing is deleted"))
+        #expect(plan.explanation.contains("System Settings keeps showing"))
         #expect(!plan.explanation.contains("password"))
     }
 
