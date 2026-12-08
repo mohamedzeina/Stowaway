@@ -115,6 +115,7 @@ extension Inventory {
     public static func read(from system: System, includingDump: Bool) throws -> Inventory {
         let scan = LaunchdScan.scan(LaunchdFolder.standard(home: system.homeDirectory), system: system)
         let dump = includingDump ? BTMDump.parse(try system.dumpBTM()) : nil
-        return merge(dump: dump, scan: scan, homes: [system.userID: system.homeDirectory])
+        return merge(dump: dump, scan: scan, homes: [system.userID: system.homeDirectory],
+                     currentUserID: system.userID)
     }
 }

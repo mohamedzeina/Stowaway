@@ -19,6 +19,8 @@ public struct ListReport: Sendable, Equatable, Codable {
         /// `background app refresh` or `unknown`.
         public var kind: String
         public var legacy: Bool
+        /// `user`, `all users` or `system`: who it runs for.
+        public var scope: String
         /// `on`, `off` (switched off in System Settings), `disabled`, or
         /// `unknown` when only the plist was read.
         public var state: String
@@ -48,6 +50,8 @@ public struct ListReport: Sendable, Equatable, Codable {
     public var groups: [Group]
     public var dumpWarnings: [String]
     public var launchdProblems: [Problem]
+    /// Items of other users on this Mac, left out (SW-15).
+    public var otherUsersItemCount: Int
 
     public init(_ inventory: Inventory, includesDump: Bool) {
         version = Stowaway.version
@@ -57,6 +61,7 @@ public struct ListReport: Sendable, Equatable, Codable {
         }
         dumpWarnings = inventory.dumpWarnings
         launchdProblems = inventory.launchdProblems.map { Problem(path: $0.path, reason: $0.reason) }
+        otherUsersItemCount = inventory.otherUsersItemCount
     }
 
     public var itemCount: Int { groups.reduce(0) { $0 + $1.items.count } }
@@ -79,6 +84,7 @@ public struct ListReport: Sendable, Equatable, Codable {
         }
         let nameWidth = min(36, groups.flatMap(\.items).map(\.name.count).max() ?? 0)
         let kindWidth = groups.flatMap(\.items).map { kindLabel($0).count }.max() ?? 0
+        let scopeWidth = groups.flatMap(\.items).map(\.scope.count).max() ?? 0
         for group in groups {
             lines.append("")
             if let owner = group.owner {
@@ -88,7 +94,7 @@ public struct ListReport: Sendable, Equatable, Codable {
             }
             for item in group.items {
                 let file = item.plist ?? item.bundle ?? item.executable ?? ""
-                var line = "  " + pad(item.name, nameWidth) + "  " + pad(kindLabel(item), kindWidth) + "  " + pad(item.state, 8) + "  " + file
+                var line = "  " + pad(item.name, nameWidth) + "  " + pad(kindLabel(item), kindWidth) + "  " + pad(item.scope, scopeWidth) + "  " + pad(item.state, 8) + "  " + file
                 if let problem = item.problem { line += " (\(problem))" }
                 while line.hasSuffix(" ") { line.removeLast() }
                 lines.append(line)
@@ -98,6 +104,12 @@ public struct ListReport: Sendable, Equatable, Codable {
             lines.append("")
             lines.append("Files in the launchd folders that aren't jobs:")
             for problem in launchdProblems { lines.append("  \(problem.path): \(problem.reason)") }
+        }
+        if otherUsersItemCount > 0 {
+            lines.append("")
+            lines.append(otherUsersItemCount == 1
+                ? "1 item of another user on this Mac isn't shown."
+                : "\(otherUsersItemCount) items of other users on this Mac aren't shown.")
         }
         if !dumpWarnings.isEmpty {
             lines.append("")
@@ -139,7 +151,12 @@ extension ListReport.Item {
         case .btmOnly: "btm"
         case .launchdOnly: "launchd"
         }
-        self.init(id: item.id, name: item.name, kind: item.kind.word, legacy: item.isLegacy, state: state,
+        let scope = switch item.scope {
+        case .user: "user"
+        case .allUsers: "all users"
+        case .system: "system"
+        }
+        self.init(id: item.id, name: item.name, kind: item.kind.word, legacy: item.isLegacy, scope: scope, state: state,
                   source: source, uids: item.uids, plist: item.plistPath, executable: item.executablePath,
                   bundle: item.bundlePath, problem: item.plistProblem)
     }

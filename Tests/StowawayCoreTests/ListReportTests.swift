@@ -15,6 +15,11 @@ import Testing
         try #require(report.groups.flatMap(\.items).first { $0.id == id })
     }
 
+    /// A text line's columns, which are separated by two or more spaces.
+    private func columns(_ line: Substring) -> [String] {
+        line.split(separator: "  ", omittingEmptySubsequences: true).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
     private func named(_ name: String, in report: ListReport) throws -> ListReport.Item {
         try #require(report.groups.flatMap(\.items).first { $0.name == name })
     }
@@ -55,11 +60,12 @@ import Testing
         #expect(text.contains("stowaway list --all"))
     }
 
-    @Test func appsThatOpenAtLoginSaySo() {
+    @Test func appsThatOpenAtLoginSaySo() throws {
         let app = BTMRecord(name: "Opens", type: BTMItemType(name: "app", rawValue: 0x2),
                             disposition: BTMDisposition(names: [], rawValue: 0xb), identifier: "2.com.example.opens")
         let inventory = Inventory.merge(dump: BTMDump(groups: [BTMUserGroup(uid: 501, uuid: "", records: [app])]), scan: LaunchdScan())
-        #expect(ListReport(inventory, includesDump: true).text().contains("Opens  opens at login  on"))
+        let line = try #require(ListReport(inventory, includesDump: true).text().split(separator: "\n").first { $0.hasPrefix("  Opens") })
+        #expect(columns(line) == ["Opens", "opens at login", "user", "on"])
     }
 
     @Test func jsonRoundTrips() throws {
@@ -70,6 +76,21 @@ import Testing
         let decoded = try JSONDecoder().decode(ListReport.self, from: Data(json.utf8))
         #expect(decoded == report)
         #expect(decoded.itemCount == 11)
+    }
+
+    @Test func showsWhoEachItemRunsFor() throws {
+        let report = try fixtureReport()
+        #expect(try item("16.com.harborlabs.tunnel.daemon", in: report).scope == "system")
+        #expect(try item("8.org.example.cachewarmer", in: report).scope == "user")
+        #expect(try named("com.example.unlisted", in: report).scope == "all users")
+        let tunnel = try #require(report.text().split(separator: "\n").first { $0.contains("Harbor Tunnel") })
+        #expect(columns(tunnel) == ["Harbor Tunnel", "legacy daemon", "system", "on", "/Library/LaunchDaemons/com.harborlabs.tunnel.daemon.plist"])
+    }
+
+    @Test func mentionsOtherUsersItems() {
+        #expect(!ListReport(Inventory(), includesDump: true).text().contains("other user"))
+        #expect(ListReport(Inventory(otherUsersItemCount: 1), includesDump: true).text().contains("1 item of another user on this Mac isn't shown."))
+        #expect(ListReport(Inventory(otherUsersItemCount: 3), includesDump: true).text().contains("3 items of other users on this Mac aren't shown."))
     }
 
     @Test func mentionsUnreadableDumpLines() {

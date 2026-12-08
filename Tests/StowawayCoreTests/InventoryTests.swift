@@ -243,6 +243,47 @@ import Testing
             == "/Users/501/Library/LaunchAgents/org.example.cachewarmer.plist")
     }
 
+    // MARK: Users (SW-15)
+
+    @Test func eachItemSaysWhoItRunsFor() throws {
+        let inventory = Inventory.merge(dump: try fixtureDump(), scan: LaunchdScan(jobs: fixtureJobs))
+        #expect(try item("16.com.harborlabs.tunnel.daemon", in: inventory).scope == .system)
+        #expect(try item("16.com.harborlabs.tunnel.helper", in: inventory).scope == .system)    // its plist is gone
+        #expect(try item("16.org.example.backupd", in: inventory).scope == .system)            // user group 0
+        #expect(try item("8.org.example.cachewarmer", in: inventory).scope == .user)
+        #expect(try item("8.com.example.lanternnotes.sync", in: inventory).scope == .user)     // inside the app
+        #expect(try item("4.com.example.lanternnotes.launcher", in: inventory).scope == .user)
+        #expect(try item("plist:/Library/LaunchAgents/com.example.unlisted.plist", in: inventory).scope == .allUsers)
+        // A global agent known only from its record.
+        let global = record("8.com.example.global", type: "legacy agent", 0x10008, url: "/Library/LaunchAgents/com.example.global.plist")
+        let alone = Inventory.merge(dump: BTMDump(groups: [BTMUserGroup(uid: 501, uuid: "", records: [global])]), scan: LaunchdScan())
+        #expect(alone.items[0].scope == .allUsers)
+    }
+
+    @Test func otherUsersItemsAreLeftOutAndCounted() throws {
+        var dump = try fixtureDump()
+        let other = [
+            record("Other Dev", type: "developer", 0x20),
+            record("8.com.example.theirs", type: "legacy agent", 0x10008, url: "/Users/502/Library/LaunchAgents/com.example.theirs.plist"),
+            record("4.com.example.theirlogin", type: "login item", 0x4),
+        ]
+        dump.groups.append(BTMUserGroup(uid: 502, uuid: "", records: other))
+
+        let mine = Inventory.merge(dump: dump, scan: LaunchdScan(), currentUserID: 501)
+        #expect(mine.items.count == 10)
+        #expect(!mine.items.contains { $0.uids.contains(502) })
+        #expect(mine.otherUsersItemCount == 2)
+
+        // As user 502, user 501's items are the other ones; -2 and 0 stay.
+        let theirs = Inventory.merge(dump: dump, scan: LaunchdScan(), currentUserID: 502)
+        #expect(theirs.items.map(\.id).sorted() == ["16.com.harborlabs.tunnel.daemon", "16.com.harborlabs.tunnel.helper",
+                                                     "16.org.example.backupd", "4.com.example.theirlogin", "8.com.example.theirs"])
+        #expect(theirs.otherUsersItemCount == 7)
+
+        // Without a current user, everything is shown.
+        #expect(Inventory.merge(dump: dump, scan: LaunchdScan()).items.count == 12)
+    }
+
     @Test func anEnabledAppIsAnAppThatOpensAtLogin() {
         func app(_ id: String, _ name: String, _ disposition: BTMDisposition) -> BTMRecord {
             BTMRecord(name: name, type: BTMItemType(name: "app", rawValue: 0x2), disposition: disposition,

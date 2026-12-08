@@ -69,6 +69,31 @@ public struct BackgroundItem: Sendable, Equatable, Identifiable {
 
     /// The BTM state, when the dump lists it. "Allowed" is the System Settings switch.
     public var disposition: BTMDisposition? { record?.disposition }
+
+    /// Who it runs for (SW-15).
+    public enum Scope: Sendable, Equatable {
+        /// Only the current user: `~/Library/LaunchAgents`, items inside
+        /// apps, apps that open at login.
+        case user
+        /// Every user who logs in: `/Library/LaunchAgents`.
+        case allUsers
+        /// The whole Mac, as root: `/Library/LaunchDaemons`. Changing it
+        /// needs an admin password (SW-40).
+        case system
+    }
+
+    public var scope: Scope {
+        if let job {
+            switch job.domain {
+            case .daemon: return .system
+            case .globalAgent: return .allUsers
+            case .userAgent: return .user
+            }
+        }
+        if kind == .daemon { return .system }
+        if isLegacy, let plistPath, plistPath.hasPrefix("/Library/LaunchAgents/") { return .allUsers }
+        return .user
+    }
 }
 
 /// The app or developer a group of items belongs to.
@@ -128,11 +153,15 @@ public struct Inventory: Sendable, Equatable {
     public var dumpWarnings: [String]
     /// Plists that couldn't be read and that no record points to.
     public var launchdProblems: [LaunchdProblem]
+    /// Items in other users' groups of the dump, which aren't shown (SW-15).
+    public var otherUsersItemCount: Int
 
-    public init(groups: [ItemGroup] = [], dumpWarnings: [String] = [], launchdProblems: [LaunchdProblem] = []) {
+    public init(groups: [ItemGroup] = [], dumpWarnings: [String] = [], launchdProblems: [LaunchdProblem] = [],
+                otherUsersItemCount: Int = 0) {
         self.groups = groups
         self.dumpWarnings = dumpWarnings
         self.launchdProblems = launchdProblems
+        self.otherUsersItemCount = otherUsersItemCount
     }
 
     public var items: [BackgroundItem] { groups.flatMap(\.items) }
@@ -152,7 +181,20 @@ extension Inventory {
     /// The dump writes home folders as `/Users/<user ID>` (`/Users/501/…`),
     /// which don't exist; `homes` maps user IDs to their real home folders
     /// so those paths can be put right.
-    public static func merge(dump: BTMDump?, scan: LaunchdScan, homes: [Int: String] = [:]) -> Inventory {
+    ///
+    /// With `currentUserID`, the dump's groups for other users are left out
+    /// and only counted: the current user's items and the system-wide ones
+    /// (`-2` and `0`) are shown, as in System Settings (SW-15).
+    public static func merge(dump: BTMDump?, scan: LaunchdScan, homes: [Int: String] = [:],
+                             currentUserID: Int? = nil) -> Inventory {
+        var dump = dump
+        var otherUsersItemCount = 0
+        if let currentUserID, let full = dump {
+            let isOther: (BTMUserGroup) -> Bool = { $0.uid > 0 && $0.uid != currentUserID }
+            otherUsersItemCount = uniqueRecords(BTMDump(groups: full.groups.filter(isOther)))
+                .filter { record, _ in !isOwner(record) || opensAtLogin(record) }.count
+            dump?.groups.removeAll(where: isOther)
+        }
         let records = (dump.map(uniqueRecords) ?? []).map { record, uids in
             (withHomes(record, homes), uids)
         }
@@ -188,7 +230,7 @@ extension Inventory {
         // An enabled app record is the app itself opening at login (seen on
         // macOS 27.2: such records have nothing under them). Disabled ones
         // are only parents.
-        for (record, uids) in records where record.type?.kind == .app && record.disposition?.isEnabled == true {
+        for (record, uids) in records where opensAtLogin(record) {
             guard let id = record.identifier, let owner = owners[id] else { continue }
             items.append(BackgroundItem(id: id, name: owner.name, kind: .app, isLegacy: false, uids: uids,
                                         record: record, bundlePath: owner.appPath, ownerIdentifier: id))
@@ -208,7 +250,8 @@ extension Inventory {
         return Inventory(
             groups: group(items, owners: owners),
             dumpWarnings: dump?.warnings ?? [],
-            launchdProblems: scan.problems.filter { problemsByPath[standardized($0.path)] != nil }
+            launchdProblems: scan.problems.filter { problemsByPath[standardized($0.path)] != nil },
+            otherUsersItemCount: otherUsersItemCount
         )
     }
 
@@ -249,6 +292,10 @@ extension Inventory {
         record.url = fix(record.url)
         record.executablePath = fix(record.executablePath)
         return record
+    }
+
+    private static func opensAtLogin(_ record: BTMRecord) -> Bool {
+        record.type?.kind == .app && record.disposition?.isEnabled == true
     }
 
     private static func isOwner(_ record: BTMRecord) -> Bool {
