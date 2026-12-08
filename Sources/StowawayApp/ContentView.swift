@@ -185,13 +185,16 @@ struct GroupHeader: View {
             Text(group.title)
                 .font(.headline)
                 .foregroundStyle(.primary)
-            if let subtitle = group.subtitle {
-                Text(subtitle)
-                    .foregroundStyle(.secondary)
-            }
+            Spacer()
+            Text("\(group.items.count)")
+                .font(.callout.monospacedDigit())
+                .foregroundStyle(.secondary)
         }
         .padding(.vertical, 2)
-        .accessibilityElement(children: .combine)
+        .help(group.subtitle ?? "")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(group.title), \(group.items.count) item\(group.items.count == 1 ? "" : "s")")
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -225,40 +228,37 @@ struct OwnerIcon: View {
     }
 }
 
+/// One item, in two lines: its name and whether it's running, then what
+/// it does. Only warnings get a badge; the rest is in the detail pane.
 struct ItemRow: View {
     let item: BackgroundItem
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(item.name)
+                    Text(item.title)
                         .fontWeight(.medium)
-                    Text(item.kind.displayName)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
                     RunningLabel(state: item.runState)
                 }
                 Text(item.summary)
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let known = item.known {
-                    Text("\(known.item.name): \(known.item.does)")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                if !item.badges.isEmpty {
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                let warnings = item.badges.filter(\.isWarning)
+                if !warnings.isEmpty {
                     HStack(spacing: 6) {
-                        ForEach(item.badges, id: \.self) { BadgeView(badge: $0) }
+                        ForEach(warnings, id: \.self) { BadgeView(badge: $0) }
                     }
+                    .padding(.top, 2)
                 }
             }
             Spacer(minLength: 8)
             SwitchLabel(state: item.switchState)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 3)
+        .help(item.summary)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.spokenDescription)
         .accessibilityHint("Right-click or use the Item menu to show it in Finder or copy its path.")
@@ -273,11 +273,7 @@ struct RunningLabel: View {
         case .running?:
             Label("Running", systemImage: "circle.fill")
                 .labelStyle(DotLabelStyle(color: .green))
-        case .notRunning?, .notLoaded?:
-            Text(state == .notLoaded ? "Not loaded" : "Not running")
-                .font(.caption)
-                .foregroundStyle(.tertiary)
-        case nil:
+        case .notRunning?, .notLoaded?, nil:
             EmptyView()
         }
     }
@@ -300,15 +296,13 @@ struct SwitchLabel: View {
 
     var body: some View {
         switch state {
-        case .on:
-            Text("On").foregroundStyle(.secondary)
+        case .on, .unknown:
+            EmptyView()
         case .off:
             Text("Off").foregroundStyle(.orange)
                 .help("Switched off in System Settings")
         case .disabled:
             Text("Disabled").foregroundStyle(.secondary)
-        case .unknown:
-            EmptyView()
         }
     }
 }

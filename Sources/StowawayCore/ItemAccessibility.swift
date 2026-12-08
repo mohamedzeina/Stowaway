@@ -2,7 +2,7 @@ extension BackgroundItem {
     /// One sentence VoiceOver reads for a row (SW-36): name, kind, whether
     /// it's running and switched on, what it does, and its badges.
     public var spokenDescription: String {
-        var parts = [name, kind.displayName]
+        var parts = [title, kind.displayName]
         switch runState {
         case .running?: parts.append("running")
         case .notRunning?: parts.append("not running")

@@ -45,7 +45,7 @@ public struct InventoryFilter: Sendable, Equatable {
 extension BackgroundItem {
     /// Everything a search looks through.
     var searchableText: [String] {
-        [name, launchdLabel, record?.identifier, plistPath, executablePath, bundlePath,
+        [name, title, launchdLabel, record?.identifier, plistPath, executablePath, bundlePath,
          signature?.developerName, signature?.teamIdentifier, known?.item.name, kind.displayName]
             .compactMap { $0 }
     }

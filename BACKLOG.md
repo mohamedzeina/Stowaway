@@ -159,6 +159,10 @@ Done when the app can replace the Login Items & Extensions pane for understandin
 
 Done when the user can remove an unwanted item and get it back if something breaks.
 
+- [x] **SW-37 A simpler window.** Mohamed (2026-12-09): "the UI has a lot of things that can be improved and made simpler for the user".
+  - *Done:* rows have a plain name, `BackgroundItem.title`: the known item's name, or the meaningful end of the label, so "com.windscribe.helper.macos" becomes "Windscribe Helper". Under it is one line on what the item does. Badges appear only for warnings (left behind, unexpected signer, unsigned), with no "Runs as root" on every daemon. The running dot shows only when an item is running, and On/Off only when it's off. Group headers show the owner and a count instead of "App (guessed)", which moved to a tooltip. The detail pane leads with the plain name, with the label under it in small monospaced text. Launch settings and the BTM record are folded into "Technical details". Search also matches the plain name. 13 tests (`ItemTitleTests`).
+  - *Checked by hand:* a screenshot of the window on this Mac.
+- [ ] **SW-38 A new icon.** Mohamed (2026-12-09): the porthole with eyes "looks really bad and unprofessional". Replace SW-34's mark.
 - [x] **SW-40 How to get admin rights** (decision). An admin password prompt for each removal (free, works with ad-hoc signing) or a privileged helper (needs the paid Developer Program).
   - *Decision (2026-12-08):* the free password prompt, matching Steadio's free, ad-hoc signed releases. Only system-wide removals (SW-43) ask for it; user-level changes never do. Reading the full list needs a password too, but through `sfltool`'s own dialog (SW-17).
 - [ ] **SW-41 Switch an item off** without removing anything: `launchctl bootout` and `disable`, the same effect as the System Settings toggle. Fully reversible.

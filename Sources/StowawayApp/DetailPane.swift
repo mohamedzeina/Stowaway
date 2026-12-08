@@ -6,6 +6,10 @@ import SwiftUI
 struct DetailPane: View {
     let inventory: Inventory
     let selection: BackgroundItem.ID?
+    @AppStorage("showingTechnicalDetails") private var showingTechnical = false
+
+    /// Sections for people who want to see how it's set up, folded away.
+    private static let technical: Set<String> = ["Launch settings", "BTM record"]
 
     private var selected: (item: BackgroundItem, owner: ItemOwner?)? {
         for group in inventory.groups {
@@ -21,7 +25,14 @@ struct DetailPane: View {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 8) {
                             OwnerIcon(owner: owner)
-                            CodeText(text: item.name, font: .systemFont(ofSize: NSFont.systemFontSize + 3, weight: .semibold))
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(item.title)
+                                    .font(.title3.weight(.semibold))
+                                    .textSelection(.enabled)
+                                if item.title != item.name {
+                                    CodeText(text: item.name, color: .secondaryLabelColor)
+                                }
+                            }
                         }
                         Text(item.summary)
                             .foregroundStyle(.secondary)
@@ -29,8 +40,19 @@ struct DetailPane: View {
                         ItemActionBar(item: item)
                             .padding(.top, 4)
                     }
-                    ForEach(item.details(owner: owner), id: \.title) { section in
+                    let sections = item.details(owner: owner)
+                    ForEach(sections.filter { !Self.technical.contains($0.title) }, id: \.title) { section in
                         DetailSectionView(section: section)
+                    }
+                    let technical = sections.filter { Self.technical.contains($0.title) }
+                    if !technical.isEmpty {
+                        DisclosureGroup("Technical details", isExpanded: $showingTechnical) {
+                            VStack(alignment: .leading, spacing: 16) {
+                                ForEach(technical, id: \.title) { DetailSectionView(section: $0) }
+                            }
+                            .padding(.top, 8)
+                        }
+                        .font(.headline)
                     }
                 }
                 .padding()

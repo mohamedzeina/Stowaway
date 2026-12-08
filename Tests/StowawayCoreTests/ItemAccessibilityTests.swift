@@ -8,7 +8,7 @@ import Testing
                                   plistPath: "/Library/LaunchDaemons/com.example.helper.plist")
         item.runState = .running(pid: 42)
         let spoken = item.spokenDescription
-        #expect(spoken.hasPrefix("com.example.helper, Daemon, running"))
+        #expect(spoken.hasPrefix("Example Helper, Daemon, running"))
         #expect(spoken.contains(item.summary))
         #expect(spoken.contains("Runs as root"))
         #expect(spoken.hasSuffix("."))
