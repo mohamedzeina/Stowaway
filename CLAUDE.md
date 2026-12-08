@@ -13,7 +13,7 @@ Stowaway is a macOS app that shows what runs in the background on a Mac (the ite
 
 - `Sources/StowawayCore`: all logic, no UI. `Stowaway.swift` holds the version.
 - `Sources/stowaway`: the command-line tool (`main.swift`).
-- `Sources/StowawayApp`: the SwiftUI window app.
+- `Sources/StowawayApp`: the SwiftUI window app. `scripts/bundle-app.sh` builds `build/Stowaway.app` (Info.plist in `scripts/`; `UNIVERSAL=1` for both architectures) and `scripts/check-app.sh` checks the result.
 - `Tests/StowawayCoreTests`: Swift Testing tests, run with `swift test`. Test data in `Fixtures/` (see its README); load it with `Fixtures.text("name")`. Fixture contents are always made up: never commit a real `sfltool dumpbtm` dump, it lists the user's installed software.
 
 ## Facts learned

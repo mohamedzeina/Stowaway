@@ -1,0 +1,38 @@
+#!/bin/sh
+# Build Stowaway.app from the StowawayApp target.
+#
+#   scripts/bundle-app.sh            release build into build/Stowaway.app
+#   scripts/bundle-app.sh debug      debug build
+#
+# UNIVERSAL=1 builds for both Apple silicon and Intel (for releases).
+#
+# The app is ad-hoc signed, like Steadio: no Developer ID or notarization,
+# so people allow it once in Privacy & Security. scripts/check-app.sh
+# checks the result.
+set -eu
+cd "$(dirname "$0")/.."
+
+config="${1:-release}"
+arch=""
+if [ "${UNIVERSAL:-}" = 1 ]; then arch="--arch arm64 --arch x86_64"; fi
+# $arch is unquoted on purpose: it's zero or four words.
+swift build -c "$config" $arch --product StowawayApp
+bin="$(swift build -c "$config" $arch --show-bin-path)"
+
+version="$(sed -n 's/.*static let version = "\(.*\)".*/\1/p' Sources/StowawayCore/Stowaway.swift)"
+minimum="$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' scripts/Info.plist)"
+app=build/Stowaway.app
+exe="$app/Contents/MacOS/Stowaway"
+
+rm -rf "$app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp "$bin/StowawayApp" "$exe"
+# SwiftPM records the deployment target as the SDK version too, and macOS
+# gives apps built against an SDK older than 26 the old, pre-Liquid Glass
+# look. Stamp in the SDK we really built with (a fact learned in Steadio).
+sdk="$(xcrun --show-sdk-version)"
+vtool -set-build-version macos "$minimum" "$sdk" -replace -output "$exe" "$exe"
+sed "s/__VERSION__/$version/g" scripts/Info.plist > "$app/Contents/Info.plist"
+codesign --force --sign - "$app"
+
+echo "built $app ($version, $config)"
