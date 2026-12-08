@@ -54,7 +54,7 @@ These shape the plan. Each has an item below.
 - **The BTM dump is undocumented.** `sfltool dumpbtm` output is meant for people, not programs, and Apple can change it in any release. Parse it defensively, keep real dumps as test fixtures, and fall back to scanning the launchd folders when parsing fails (SW-10, SW-11).
 - **Older macOS may need admin rights to read it.** It works without on macOS 27.2. Check macOS 14 and 15 before choosing the minimum version (SW-05).
 - **Removing the wrong thing breaks apps.** Deleting a helper can stop VPNs, backup tools or drivers from working. Removal must always be reversible (move, never delete), explain what will stop working, and refuse Apple's items (SW-44).
-- **System-wide items need admin rights to remove.** Files in `/Library` belong to root. A privileged helper (`SMAppService` daemon) needs a signed app, which means the paid Apple Developer Program. The free path is an admin password prompt for each removal (SW-40).
+- **System-wide items need admin rights to remove.** Files in `/Library` belong to root. A privileged helper (`SMAppService` daemon) needs a signed app, which means the paid Apple Developer Program. SW-40 chose the free path: an admin password prompt for each removal.
 - **Some items can't be removed on their own.** Modern agents and login items live inside their app. Stowaway can only switch them off (the same toggle as System Settings) or point at the app (SW-45).
 - **Stale records.** After an app is deleted, its BTM records often stay. The only tool Apple provides, `sfltool resetbtm`, wipes every third-party record at once. How to clear a single record needs a spike (SW-46).
 - **No App Store.** Running `sfltool`, reading `/Library` and removing files rule out the sandbox. Distribute directly, like Steadio.
@@ -105,7 +105,8 @@ Done when the app can replace the Login Items & Extensions pane for understandin
 
 Done when the user can remove an unwanted item and get it back if something breaks.
 
-- [ ] **SW-40 How to get admin rights** (decision). An admin password prompt for each removal (free, works with ad-hoc signing) or a privileged helper (needs the paid Developer Program). Spike both before building.
+- [x] **SW-40 How to get admin rights** (decision). An admin password prompt for each removal (free, works with ad-hoc signing) or a privileged helper (needs the paid Developer Program).
+  - *Decision (2026-12-08):* the free password prompt, matching Steadio's free, ad-hoc signed releases. Only system-wide removals (SW-43) ask; reading and user-level changes never do.
 - [ ] **SW-41 Switch an item off** without removing anything: `launchctl bootout` and `disable`, the same effect as the System Settings toggle. Fully reversible.
 - [ ] **SW-42 Remove a user item.** Stop it, then move its plist to Stowaway's own "Removed" folder (never delete).
 - [ ] **SW-43 Remove a system-wide item** with the admin prompt from SW-40.
