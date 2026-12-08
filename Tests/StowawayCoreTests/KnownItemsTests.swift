@@ -34,6 +34,8 @@ import Testing
                 #expect(source.url.hasPrefix("https://"), "\(item.id): \(source.url)")
                 #expect(["vendor", "forum", "research"].contains(source.kind), "\(item.id): \(source.kind)")
             }
+            // Facts, not promises: the makers don't say what's safe to remove (decided 2026-12-09).
+            #expect(item.ifRemoved.range(of: "safe", options: .caseInsensitive) == nil, "\(item.id): \(item.ifRemoved)")
             // A "*" only at the end, where it means "starts with".
             #expect(!item.labels.contains { $0.dropLast().contains("*") }, "\(item.id)")
         }

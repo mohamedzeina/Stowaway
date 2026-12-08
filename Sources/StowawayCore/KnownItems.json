@@ -14,7 +14,7 @@
         "EQHXZ8M8AV"
       ],
       "does": "Keeps Chrome and other Google apps up to date; wakes about once an hour to check.",
-      "ifRemoved": "Google apps stop updating themselves, and installing or updating Chrome tends to put it back. Safe to remove if no Google apps are installed.",
+      "ifRemoved": "Google apps stop updating themselves, and installing or updating Chrome tends to put it back. If no Google apps are installed, it's a leftover with nothing to update.",
       "sources": [
         {
           "title": "Should googleupdater be removed (Apple Community)",
@@ -81,7 +81,7 @@
         "com.microsoft.autoupdate.*"
       ],
       "does": "Wakes Microsoft AutoUpdate to check for updates to Office, Teams, Edge and other Microsoft apps.",
-      "ifRemoved": "Microsoft apps stop checking for updates on their own; you can still check from an app's Help menu. Safe to remove if no Microsoft apps are installed.",
+      "ifRemoved": "Microsoft apps stop checking for updates on their own; you can still check from an app's Help menu. If no Microsoft apps are installed, it's a leftover with nothing to update.",
       "sources": [
         {
           "title": "Disruptive Microsoft Auto Update (Microsoft Q&A)",
@@ -103,7 +103,7 @@
         "com.adobe.AGSService"
       ],
       "does": "Checks that installed Adobe apps are genuine and licensed.",
-      "ifRemoved": "Creative Cloud may reinstall it or complain; Adobe apps may stop opening. Safe to remove if no Adobe apps are installed.",
+      "ifRemoved": "Creative Cloud may reinstall it or complain; Adobe apps may stop opening. If no Adobe apps are installed, it's a leftover with nothing to check.",
       "sources": [
         {
           "title": "Error 8 when installing Adobe apps (Adobe Help)",
@@ -120,7 +120,7 @@
         "com.adobe.GC.*"
       ],
       "does": "Checks Adobe app files for tampering and invalid licences.",
-      "ifRemoved": "Adobe apps may reinstall it; with no Adobe apps installed it's a leftover.",
+      "ifRemoved": "Adobe apps may reinstall it. If no Adobe apps are installed, it's a leftover with nothing to check.",
       "sources": [
         {
           "title": "AdobeGCInvoker process (Adobe Help, Windows)",
@@ -142,7 +142,7 @@
         "com.adobe.ARMDCHelper.*"
       ],
       "does": "Checks for and installs updates to Adobe Acrobat and Acrobat Reader.",
-      "ifRemoved": "Acrobat and Reader stop updating themselves. Safe to remove if neither is installed.",
+      "ifRemoved": "Acrobat and Reader stop updating themselves. If neither is installed, it's a leftover with nothing to update.",
       "sources": [
         {
           "title": "Do I need Adobe launch agents and daemons? (Adobe Community)",
@@ -161,7 +161,7 @@
         "9BNSXJN65R"
       ],
       "does": "Does the few things Docker Desktop needs root for, such as binding ports below 1024. Uses nothing while Docker isn't connected to it.",
-      "ifRemoved": "Docker Desktop asks for your password to put it back; some features need it. Safe to remove if Docker Desktop is gone.",
+      "ifRemoved": "Docker Desktop asks for your password to put it back; some features need it. If Docker Desktop is gone, it's a leftover that nothing uses.",
       "sources": [
         {
           "title": "Understand permission requirements for Docker Desktop on Mac (Docker Docs)",
@@ -185,7 +185,7 @@
         "9BNSXJN65R"
       ],
       "does": "A root helper installed with Docker Desktop; Docker's docs list it without saying what it does.",
-      "ifRemoved": "Docker Desktop puts it back when it starts. Safe to remove if Docker Desktop is gone (Docker's own clean-up steps remove it).",
+      "ifRemoved": "Docker Desktop puts it back when it starts. If Docker Desktop is gone, it's a leftover; Docker's own clean-up steps remove it.",
       "sources": [
         {
           "title": "Resolve the recent Docker Desktop issue on macOS (Docker Docs)",
