@@ -91,6 +91,7 @@ struct ItemList: View {
                     ForEach(group.items) { item in
                         ItemRow(item: item)
                             .tag(item.id)
+                            .contextMenu { ItemActionMenu(item: item) }
                     }
                 } header: {
                     GroupHeader(group: group)

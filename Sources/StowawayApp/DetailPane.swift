@@ -26,6 +26,8 @@ struct DetailPane: View {
                         Text(item.summary)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
+                        ItemActionBar(item: item)
+                            .padding(.top, 4)
                     }
                     ForEach(item.details(owner: owner), id: \.title) { section in
                         DetailSectionView(section: section)
