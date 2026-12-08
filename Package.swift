@@ -23,5 +23,10 @@ let package = Package(
             name: "StowawayApp",
             dependencies: ["StowawayCore"]
         ),
+        .testTarget(
+            name: "StowawayCoreTests",
+            dependencies: ["StowawayCore"],
+            resources: [.copy("Fixtures")]
+        ),
     ]
 )

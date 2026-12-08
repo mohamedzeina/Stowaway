@@ -1,0 +1,225 @@
+========================
+ Records for UID -2 : FFFFEEEE-DDDD-CCCC-BBBB-AAAAFFFFFFFE
+========================
+
+ ServiceManagement migrated: true
+ LaunchServices registered: false
+
+ Items:
+
+ #1:
+                 UUID: 1A2B3C4D-0001-4000-8000-000000000001
+                 Name: Harbor Labs Inc.
+       Developer Name: Harbor Labs Inc.
+                 Type: developer (0x20)
+                Flags: [  ] (0)
+          Disposition: [disabled, allowed, not notified] (0x2)
+           Identifier: Harbor Labs Inc.
+                  URL: (null)
+           Generation: 0
+  Embedded Item Identifiers:
+    #1: 16.com.harborlabs.tunnel.daemon
+    #2: 16.com.harborlabs.tunnel.helper
+
+ #2:
+                 UUID: 1A2B3C4D-0001-4000-8000-000000000002
+                 Name: Harbor Tunnel
+       Developer Name: Harbor Labs Inc.
+      Team Identifier: HARBOR1234
+                 Type: legacy daemon (0x10010)
+                Flags: [ legacy ] (0x1)
+          Disposition: [enabled, allowed, notified] (0xb)
+           Identifier: 16.com.harborlabs.tunnel.daemon
+                  URL: /Library/LaunchDaemons/com.harborlabs.tunnel.daemon.plist
+      Executable Path: /Applications/Harbor Tunnel.app/Contents/Resources/harbord
+           Generation: 21
+             Last Use: 2026-12-08 21:29:50+03:00
+    Parent Identifier: Harbor Labs Inc.
+
+ #3:
+                 UUID: 1A2B3C4D-0001-4000-8000-000000000003
+                 Name: harbor-helper
+       Developer Name: Harbor Labs Inc.
+      Team Identifier: HARBOR1234
+                 Type: legacy daemon (0x10010)
+                Flags: [ legacy ] (0x1)
+          Disposition: [enabled, disallowed, notified] (0x9)
+           Identifier: 16.com.harborlabs.tunnel.helper
+                  URL: /Library/LaunchDaemons/com.harborlabs.tunnel.helper.plist
+      Executable Path: /Library/PrivilegedHelperTools/com.harborlabs.tunnel.helper
+           Generation: 3
+    Parent Identifier: Harbor Labs Inc.
+
+========================
+ Records for UID 0 : FFFFEEEE-DDDD-CCCC-BBBB-AAAA00000000
+========================
+
+ ServiceManagement migrated: false
+ LaunchServices registered: false
+
+ Items:
+
+ #1:
+                 UUID: 1A2B3C4D-0000-4000-8000-000000000001
+                 Name: Unknown Developer
+       Developer Name: (null)
+                 Type: developer (0x20)
+                Flags: [  ] (0)
+          Disposition: [disabled, allowed, not notified] (0x2)
+           Identifier: Unknown Developer
+                  URL: (null)
+           Generation: 1
+  Embedded Item Identifiers:
+    #1: 16.org.example.backupd
+
+ #2:
+                 UUID: 1A2B3C4D-0000-4000-8000-000000000002
+                 Name: backupd
+       Developer Name: (null)
+                 Type: legacy daemon (0x10010)
+                Flags: [ legacy ] (0x1)
+          Disposition: [enabled, allowed, notified] (0xb)
+           Identifier: 16.org.example.backupd
+                  URL: /Library/LaunchDaemons/org.example.backupd.plist
+      Executable Path: /usr/local/bin/backupd
+           Generation: 2
+    Parent Identifier: Unknown Developer
+
+========================
+ Records for UID 501 : 1A2B3C4D-AAAA-4BBB-8CCC-000000000501
+========================
+
+ ServiceManagement migrated: true
+ LaunchServices registered: true
+
+ Items:
+
+ #1:
+                 UUID: 1A2B3C4D-0501-4000-8000-000000000001
+                 Name: (null)
+       Developer Name: (null)
+                 Type: developer (0x20)
+                Flags: [  ] (0)
+          Disposition: [disabled, allowed, not notified] (0x2)
+           Identifier: Unknown Developer
+                  URL: (null)
+           Generation: 1
+  Embedded Item Identifiers:
+    #1: 8.org.example.cachewarmer
+
+ #2:
+                 UUID: 1A2B3C4D-0501-4000-8000-000000000002
+                 Name: cachewarmer
+       Developer Name: (null)
+                 Type: legacy agent (0x10008)
+                Flags: [ legacy ] (0x1)
+          Disposition: [enabled, allowed, notified] (0xb)
+           Identifier: 8.org.example.cachewarmer
+                  URL: /Users/501/Library/LaunchAgents/org.example.cachewarmer.plist
+      Executable Path: /opt/homebrew/opt/cachewarmer/bin/cachewarmer
+           Generation: 19
+             Last Use: 2026-12-08 21:29:50+03:00
+    Parent Identifier: Unknown Developer
+
+ #3:
+                 UUID: 1A2B3C4D-0501-4000-8000-000000000003
+                 Name: Lantern Notes
+       Developer Name: Jane Example
+      Team Identifier: LANTERN123
+                 Type: app (0x2)
+                Flags: [  ] (0)
+          Disposition: [disabled, allowed, notified] (0xa)
+           Identifier: 2.com.example.lanternnotes
+                  URL: /Applications/Lantern Notes.app
+           Generation: 1
+    Bundle Identifier: com.example.lanternnotes
+  Embedded Item Identifiers:
+    #1: 4.com.example.lanternnotes.launcher
+    #2: 8.com.example.lanternnotes.sync
+    #3: 64.com.example.lanternnotes.importer
+    #4: 2048.com.example.lanternnotes.preview
+
+ #4:
+                 UUID: 1A2B3C4D-0501-4000-8000-000000000004
+                 Name: LanternLauncher
+       Developer Name: Jane Example
+      Team Identifier: LANTERN123
+                 Type: login item (0x4)
+                Flags: [  ] (0)
+          Disposition: [enabled, allowed, notified] (0xb)
+           Identifier: 4.com.example.lanternnotes.launcher
+                  URL: Contents/Library/LoginItems/LanternLauncher.app
+           Generation: 1
+    Bundle Identifier: com.example.lanternnotes.launcher
+    Parent Identifier: 2.com.example.lanternnotes
+
+ #5:
+                 UUID: 1A2B3C4D-0501-4000-8000-000000000005
+                 Name: Lantern Sync
+       Developer Name: (null)
+      Team Identifier: LANTERN123
+                 Type: agent (0x8)
+                Flags: [  ] (0)
+          Disposition: [enabled, allowed, notified] (0xb)
+           Identifier: 8.com.example.lanternnotes.sync
+                  URL: Contents/Library/LaunchAgents/com.example.lanternnotes.sync.plist
+      Executable Path: Contents/MacOS/LanternSync
+           Generation: 25
+             Last Use: 2026-12-08 21:29:50+03:00
+    Parent Identifier: 2.com.example.lanternnotes
+
+ #6:
+                 UUID: 1A2B3C4D-0501-4000-8000-000000000006
+                 Name: LanternImporter.mdimporter
+       Developer Name: (null)
+      Team Identifier: LANTERN123
+                 Type: spotlight (0x40)
+                Flags: [  ] (0)
+          Disposition: [enabled, allowed, notified] (0xb)
+           Identifier: 64.com.example.lanternnotes.importer
+                  URL: Contents/Library/Spotlight/LanternImporter.mdimporter
+           Generation: 1
+    Bundle Identifier: com.example.lanternnotes.importer
+    Parent Identifier: 2.com.example.lanternnotes
+
+ #7:
+                 UUID: 1A2B3C4D-0501-4000-8000-000000000007
+                 Name: Lantern Preview.appex
+       Developer Name: (null)
+      Team Identifier: LANTERN123
+                 Type: quicklook (0x800)
+                Flags: [ sandboxed ] (0x40)
+          Disposition: [enabled, allowed, notified] (0xb)
+           Identifier: 2048.com.example.lanternnotes.preview
+                  URL: Contents/PlugIns/Lantern Preview.appex
+           Generation: 1
+    Bundle Identifier: com.example.lanternnotes.preview
+    Parent Identifier: 2.com.example.lanternnotes
+
+ #8:
+                 UUID: 1A2B3C4D-0501-4000-8000-000000000008
+                 Name: Weather - background app refresh
+       Developer Name: (null)
+                 Type: background app refresh (0x1000)
+                Flags: [  ] (0)
+          Disposition: [enabled, allowed, not notified] (0x3)
+           Identifier: 4096.com.apple.weather
+                  URL: (null)
+           Generation: 0
+    Parent Identifier: 2.com.apple.weather
+
+ #9:
+                 UUID: 1A2B3C4D-0501-4000-8000-000000000009
+                 Name: OldMeet Updater
+       Developer Name: OldMeet Inc.
+      Team Identifier: OLDMEET123
+                 Type: legacy agent (0x10008)
+                Flags: [ legacy ] (0x1)
+          Disposition: [enabled, disallowed, notified] (0x9)
+           Identifier: 8.com.oldmeet.updater
+                  URL: /Users/501/Library/LaunchAgents/com.oldmeet.updater.plist
+      Executable Path: /Applications/OldMeet.app/Contents/Library/Updater
+           Generation: 4
+    Parent Identifier: OldMeet Inc.
+
+
