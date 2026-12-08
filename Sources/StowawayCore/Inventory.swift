@@ -141,8 +141,14 @@ extension Inventory {
     /// link points), and failing that by label, within the same kind of
     /// folder. A record listed under several users is one item. Jobs no
     /// record matches become items of their own.
-    public static func merge(dump: BTMDump?, scan: LaunchdScan) -> Inventory {
-        let records = dump.map(uniqueRecords) ?? []
+    ///
+    /// The dump writes home folders as `/Users/<user ID>` (`/Users/501/…`),
+    /// which don't exist; `homes` maps user IDs to their real home folders
+    /// so those paths can be put right.
+    public static func merge(dump: BTMDump?, scan: LaunchdScan, homes: [Int: String] = [:]) -> Inventory {
+        let records = (dump.map(uniqueRecords) ?? []).map { record, uids in
+            (withHomes(record, homes), uids)
+        }
         let owners = findOwners(records)
         var matcher = JobMatcher(scan.jobs)
         var problemsByPath = Dictionary(scan.problems.map { (standardized($0.path), $0) }, uniquingKeysWith: { a, _ in a })
@@ -219,6 +225,23 @@ extension Inventory {
             }
         }
         return result
+    }
+
+    /// The record with `/Users/<user ID>/` in its paths replaced by that
+    /// user's real home folder, when `homes` knows it.
+    private static func withHomes(_ record: BTMRecord, _ homes: [Int: String]) -> BTMRecord {
+        guard !homes.isEmpty else { return record }
+        func fix(_ path: String?) -> String? {
+            guard let path, path.hasPrefix("/Users/") else { return path }
+            let rest = path.dropFirst("/Users/".count)
+            let id = rest.prefix { $0 != "/" }
+            guard let uid = Int(id), let home = homes[uid] else { return path }
+            return home + rest.dropFirst(id.count)
+        }
+        var record = record
+        record.url = fix(record.url)
+        record.executablePath = fix(record.executablePath)
+        return record
     }
 
     private static func isOwner(_ record: BTMRecord) -> Bool {

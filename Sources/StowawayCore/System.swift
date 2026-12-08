@@ -7,6 +7,9 @@ import Foundation
 public protocol System: Sendable {
     /// The user's home folder, for `~/Library/LaunchAgents`.
     var homeDirectory: String { get }
+    /// The user's numeric ID (`501`). The dump writes the home folder as
+    /// `/Users/<this>` (SW-12).
+    var userID: Int { get }
 
     /// The output of `sfltool dumpbtm`. On a real Mac this shows the
     /// system's admin password dialog and waits for it (SW-17), so only
@@ -46,6 +49,8 @@ public struct LiveSystem: System {
     public init() {}
 
     public var homeDirectory: String { NSHomeDirectory() }
+
+    public var userID: Int { Int(getuid()) }
 
     public func dumpBTM() throws -> String {
         try Self.run("/usr/bin/sfltool", ["dumpbtm"])
@@ -110,6 +115,6 @@ extension Inventory {
     public static func read(from system: System, includingDump: Bool) throws -> Inventory {
         let scan = LaunchdScan.scan(LaunchdFolder.standard(home: system.homeDirectory), system: system)
         let dump = includingDump ? BTMDump.parse(try system.dumpBTM()) : nil
-        return merge(dump: dump, scan: scan)
+        return merge(dump: dump, scan: scan, homes: [system.userID: system.homeDirectory])
     }
 }

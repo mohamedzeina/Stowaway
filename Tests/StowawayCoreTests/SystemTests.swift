@@ -47,6 +47,12 @@ import Testing
         #expect(system.dumpCallCount == 1)
         #expect(inventory.items.count == 10)
         #expect(inventory.items.first { $0.id == "8.org.example.cachewarmer" }?.source == .both)
+        // The dump's /Users/501 is put right to the fake's home folder.
+        let me = FakeSystem(home: "/Users/me", userID: 501)
+        try me.addPlist("/Users/me/Library/LaunchAgents/org.example.cachewarmer.plist", ["Label": "org.example.cachewarmer"])
+        me.setDump(.success(try Fixtures.text("dumpbtm-27.2.txt")))
+        let fixed = try Inventory.read(from: me, includingDump: true)
+        #expect(fixed.items.first { $0.id == "8.org.example.cachewarmer" }?.plistPath == "/Users/me/Library/LaunchAgents/org.example.cachewarmer.plist")
     }
 
     @Test func aFailedDumpThrows() {

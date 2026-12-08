@@ -6,6 +6,7 @@ import Foundation
 /// asked for, since on a real Mac each time shows a password dialog.
 final class FakeSystem: System, @unchecked Sendable {
     let homeDirectory: String
+    let userID: Int
     private let lock = NSLock()
     private var files: [String: Data] = [:]
     private var links: [String: String] = [:]
@@ -14,8 +15,9 @@ final class FakeSystem: System, @unchecked Sendable {
     private var dump: Result<String, SystemError> = .failure(.couldNotRun("sfltool dumpbtm", reason: "no dump in this test"))
     private var dumpCalls = 0
 
-    init(home: String = "/Users/me") {
+    init(home: String = "/Users/me", userID: Int = 501) {
         homeDirectory = home
+        self.userID = userID
     }
 
     // MARK: Setting it up

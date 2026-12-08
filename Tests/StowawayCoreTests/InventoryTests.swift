@@ -212,6 +212,28 @@ import Testing
         #expect(inventory.items.first { $0.id == "com.example.mystery" }?.name == "m.plist")
     }
 
+    @Test func putsTheRealHomeFolderInPaths() throws {
+        // The dump writes /Users/501/…; the user's home is /Users/me.
+        let inventory = Inventory.merge(dump: try fixtureDump(), scan: LaunchdScan(), homes: [501: "/Users/me"])
+        let warmer = try item("8.org.example.cachewarmer", in: inventory)
+        #expect(warmer.plistPath == "/Users/me/Library/LaunchAgents/org.example.cachewarmer.plist")
+        // Other paths, and other users' IDs, are left alone.
+        #expect(warmer.executablePath == "/opt/homebrew/opt/cachewarmer/bin/cachewarmer")
+        let app = BTMRecord(name: "Mini", type: BTMItemType(name: "app", rawValue: 0x2),
+                            disposition: BTMDisposition(names: [], rawValue: 0xb), identifier: "2.com.example.mini",
+                            url: "/Users/501/Applications/Mini.app")
+        let other = BTMRecord(type: BTMItemType(name: "legacy agent", rawValue: 0x10008), identifier: "8.com.example.other",
+                              url: "/Users/502/Library/LaunchAgents/com.example.other.plist")
+        let users = Inventory.merge(dump: BTMDump(groups: [BTMUserGroup(uid: 501, uuid: "", records: [app, other])]),
+                                    scan: LaunchdScan(), homes: [501: "/Users/me"])
+        #expect(users.groups.compactMap(\.owner?.appPath) == ["/Users/me/Applications/Mini.app"])
+        #expect(try item("2.com.example.mini", in: users).bundlePath == "/Users/me/Applications/Mini.app")
+        #expect(try item("8.com.example.other", in: users).plistPath == "/Users/502/Library/LaunchAgents/com.example.other.plist")
+        // Without the map, nothing changes.
+        #expect(try item("8.org.example.cachewarmer", in: Inventory.merge(dump: try fixtureDump(), scan: LaunchdScan())).plistPath
+            == "/Users/501/Library/LaunchAgents/org.example.cachewarmer.plist")
+    }
+
     @Test func anEnabledAppIsAnAppThatOpensAtLogin() {
         func app(_ id: String, _ name: String, _ disposition: BTMDisposition) -> BTMRecord {
             BTMRecord(name: name, type: BTMItemType(name: "app", rawValue: 0x2), disposition: disposition,
@@ -241,7 +263,10 @@ import Testing
         let path = try #require(ProcessInfo.processInfo.environment["STOWAWAY_REAL_DUMP"])
         let dump = BTMDump.parse(try String(contentsOfFile: path, encoding: .utf8))
         let scan = LaunchdScan.scan(LaunchdFolder.standard())
-        let inventory = Inventory.merge(dump: dump, scan: scan)
+        let inventory = Inventory.merge(dump: dump, scan: scan, homes: [Int(getuid()): NSHomeDirectory()])
+        // No path is left with the dump's /Users/<user ID>.
+        let paths = inventory.items.flatMap { [$0.plistPath, $0.bundlePath, $0.executablePath].compactMap { $0 } }
+        #expect(!paths.contains { $0.hasPrefix("/Users/\(getuid())/") })
         // Every job ends up in exactly one item.
         #expect(inventory.items.compactMap(\.job).count == scan.jobs.count)
         #expect(Set(inventory.items.map(\.id)).count == inventory.items.count)
