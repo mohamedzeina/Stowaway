@@ -6,7 +6,7 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done
 
 ## Now / next / later
 
-- **Now:** M0 foundation. The package builds (SW-01) and has tests (SW-02); next is CI (SW-03).
+- **Now:** M0 foundation. The package builds (SW-01), has tests (SW-02) and CI (SW-03); next is the app bundle (SW-04).
 - **Next:** M1, reading every background item, and M2, explaining each one.
 - **Later:** M3 app, M4 safe removal, M5 watching, M6 release.
 
@@ -64,7 +64,7 @@ These shape the plan. Each has an item below.
 - [x] **SW-01 Package layout.** `Package.swift` with the `StowawayCore` library, the `stowaway` executable and the `StowawayApp` target; `swift build` works. The platform is macOS 14 for now, until SW-05.
 - [x] **SW-02 Tests.** Swift Testing target with a fixture folder; run with `swift test`.
   - *Change:* the first fixture, `dumpbtm-27.2.txt`, keeps the exact format of a real dump but its contents are made up, since a real dump is a list of someone's installed software and the repo is public. It covers every type, disposition and field shape seen on a real Mac (`Fixtures/README.md`).
-- [ ] **SW-03 CI.** GitHub Actions on a macOS runner: build and test on every push and pull request.
+- [x] **SW-03 CI.** GitHub Actions on a macOS runner: build and test on every push and pull request (`.github/workflows/ci.yml`). The app bundle step joins it with SW-04.
 - [ ] **SW-04 App target.** A regular window app (Dock icon, one main window), since this is an inspector you open, not a menu bar tool. `scripts/bundle-app.sh` builds `build/Stowaway.app`, as in Steadio.
 - [ ] **SW-05 Minimum macOS.** Background Task Management arrived in macOS 13. Pick 13 or 14 after checking whether `sfltool dumpbtm` needs admin rights there.
 
