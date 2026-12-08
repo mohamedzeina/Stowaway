@@ -6,7 +6,7 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done
 
 ## Now / next / later
 
-- **Now:** M0 is done: the package builds (SW-01), has tests (SW-02), CI (SW-03) and the app bundle (SW-04), and targets macOS 14 and later (SW-05). Next is M1, starting with reading the dump (SW-10).
+- **Now:** M0 is done: the package builds (SW-01), has tests (SW-02), CI (SW-03) and the app bundle (SW-04), and targets macOS 14 and later (SW-05). M1: the dump is parsed (SW-10); next is scanning the launchd folders (SW-11).
 - **Next:** M1, reading every background item, and M2, explaining each one.
 - **Later:** M3 app, M4 safe removal, M5 watching, M6 release.
 
@@ -74,7 +74,9 @@ These shape the plan. Each has an item below.
 
 Done when `stowaway list` shows every item System Settings shows, with its type, state and file.
 
-- [ ] **SW-10 Parse the BTM dump.** Records grouped by user, every field above, unknown fields kept rather than dropped. Accept: parsing the fixture gives the same count as `grep -c '^ #'`, and an unrecognized line never fails the whole parse.
+- [x] **SW-10 Parse the BTM dump.** Records grouped by user, every field above, unknown fields kept rather than dropped. Accept: parsing the fixture gives the same count as `grep -c '^ #'`, and an unrecognized line never fails the whole parse.
+  - *Done:* `BTMDump.parse` in `BTMDump.swift`. Types and dispositions are read from their numbers (`0x10000` marks legacy items; enabled `0x1`, allowed `0x2`, notified `0x8`), falling back to the words. Unreadable lines become `warnings`. 28 tests (`BTMDumpTests`), including Windows line endings, which caught a bug: in Swift `"\r\n"` is one Character.
+  - *Checked by hand* against two real dumps from this Mac (80 records each, no warnings, every type and disposition recognized) with `STOWAWAY_REAL_DUMP=<file> swift test --filter readsARealDump`. Real dumps are never committed.
 - [ ] **SW-11 Scan the launchd folders.** Read every plist in `~/Library/LaunchAgents`, `/Library/LaunchAgents` and `/Library/LaunchDaemons`: label, program or arguments, `RunAtLoad`, `KeepAlive`, `StartInterval`. Also finds items the BTM dump misses.
 - [ ] **SW-12 Merge them.** One `BackgroundItem` per real thing: a BTM record matched to its plist and executable, grouped under its parent app or developer the way System Settings groups them.
 - [ ] **SW-13 `System` protocol and fake.** Running `sfltool`, reading files and looking up apps sit behind a protocol, with a fake for tests.
