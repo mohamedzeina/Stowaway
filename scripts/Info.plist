@@ -16,7 +16,7 @@
     <string>__VERSION__</string>
     <key>CFBundleVersion</key>
     <string>__VERSION__</string>
-    <!-- Provisional: SW-05 decides between 13.0 and 14.0. -->
+    <!-- SW-05. Must match Package.swift; scripts/check-app.sh checks. -->
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>NSHighResolutionCapable</key>

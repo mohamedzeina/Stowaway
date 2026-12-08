@@ -19,4 +19,5 @@ Stowaway is a macOS app that shows what runs in the background on a Mac (the ite
 ## Facts learned
 
 - `sfltool dumpbtm` runs without admin rights on macOS 27.2 and prints records grouped by user ID (`-2`, `0` and the user's own). The format is described in `BACKLOG.md` under "What the data looks like".
+- The minimum is macOS 14 (SW-05), set in `Package.swift` and `scripts/Info.plist`; `check-app.sh` fails if they disagree.
 - Removal of system-wide items will use an admin password prompt, not a privileged helper (SW-40).

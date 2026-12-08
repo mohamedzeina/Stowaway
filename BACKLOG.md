@@ -6,7 +6,7 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done
 
 ## Now / next / later
 
-- **Now:** M0 foundation. The package builds (SW-01), has tests (SW-02) and CI (SW-03) and the app bundle (SW-04); next is the minimum macOS (SW-05), then M1.
+- **Now:** M0 is done: the package builds (SW-01), has tests (SW-02), CI (SW-03) and the app bundle (SW-04), and targets macOS 14 and later (SW-05). Next is M1, starting with reading the dump (SW-10).
 - **Next:** M1, reading every background item, and M2, explaining each one.
 - **Later:** M3 app, M4 safe removal, M5 watching, M6 release.
 
@@ -52,7 +52,7 @@ Checked on macOS 27.2 (2026-12-08): `sfltool dumpbtm` runs **without admin right
 These shape the plan. Each has an item below.
 
 - **The BTM dump is undocumented.** `sfltool dumpbtm` output is meant for people, not programs, and Apple can change it in any release. Parse it defensively, keep real dumps as test fixtures, and fall back to scanning the launchd folders when parsing fails (SW-10, SW-11).
-- **Older macOS may need admin rights to read it.** It works without on macOS 27.2. Check macOS 14 and 15 before choosing the minimum version (SW-05).
+- **Older macOS may need admin rights to read it.** It works without on macOS 27.2. The minimum is macOS 14 (SW-05); 14 and 15 are unchecked, so the app must cope with the dump failing (SW-16).
 - **Removing the wrong thing breaks apps.** Deleting a helper can stop VPNs, backup tools or drivers from working. Removal must always be reversible (move, never delete), explain what will stop working, and refuse Apple's items (SW-44).
 - **System-wide items need admin rights to remove.** Files in `/Library` belong to root. A privileged helper (`SMAppService` daemon) needs a signed app, which means the paid Apple Developer Program. SW-40 chose the free path: an admin password prompt for each removal.
 - **Some items can't be removed on their own.** Modern agents and login items live inside their app. Stowaway can only switch them off (the same toggle as System Settings) or point at the app (SW-45).
@@ -67,7 +67,8 @@ These shape the plan. Each has an item below.
 - [x] **SW-03 CI.** GitHub Actions on a macOS runner: build and test on every push and pull request (`.github/workflows/ci.yml`), then bundle and check the app (SW-04).
 - [x] **SW-04 App target.** A regular window app (Dock icon, one main window), since this is an inspector you open, not a menu bar tool. `scripts/bundle-app.sh` builds `build/Stowaway.app`, as in Steadio, ad-hoc signed and with the real SDK stamped in.
   - *Tests:* `scripts/check-app.sh` checks the finished bundle (valid Info.plist, version matching `Stowaway.swift`, bundle ID, no `LSUIElement`, executable, signature, minimum macOS and SDK in the binary); CI runs it after bundling. Checked that it fails on a broken bundle. Checked by hand: opened with `open`, it has a Dock icon, its window and the standard menus, and quits cleanly.
-- [ ] **SW-05 Minimum macOS.** Background Task Management arrived in macOS 13. Pick 13 or 14 after checking whether `sfltool dumpbtm` needs admin rights there.
+- [x] **SW-05 Minimum macOS.** Background Task Management arrived in macOS 13. Pick 13 or 14 after checking whether `sfltool dumpbtm` needs admin rights there.
+  - *Decision (2026-12-09):* **macOS 14.** SwiftUI's `@Observable` needs it, it matches Steadio so code can move between the two, and macOS 13 no longer gets security updates. Neither 13 nor 14 could be tested here, so whether the dump needs admin rights on 14 and 15 is still open: SW-16 handles it failing, and someone on Sonoma or Sequoia should run `sfltool dumpbtm` once before release (SW-62).
 
 ## M1 Reading background items
 
@@ -79,6 +80,7 @@ Done when `stowaway list` shows every item System Settings shows, with its type,
 - [ ] **SW-13 `System` protocol and fake.** Running `sfltool`, reading files and looking up apps sit behind a protocol, with a fake for tests.
 - [ ] **SW-14 `stowaway list`.** Prints items grouped by owner; `--json` for scripts. Accept: matches System Settings → Login Items & Extensions on this Mac.
 - [ ] **SW-15 Which users.** Decide what to show from the `-2`, `0` and current-user groups: probably the current user plus system-wide items, labelled as such.
+- [ ] **SW-16 When the dump fails.** If `sfltool dumpbtm` fails or wants admin rights (possibly on macOS 14 and 15), fall back to the launchd folders (SW-11) and say in the app why the list may be incomplete. Tests: the fake system returning an error, empty output and a permission message.
 
 ## M2 Explaining each item
 
@@ -128,7 +130,7 @@ Done when the user can remove an unwanted item and get it back if something brea
 
 - [ ] **SW-60 README:** screenshot, install steps, privacy (what it reads, that it sends nothing), how it compares with Lingon, LaunchControl, CleanMyMac and KnockKnock.
 - [ ] **SW-61 License.** MIT, like Steadio.
-- [ ] **SW-62 DMG and GitHub Releases.** Same scripts as Steadio: universal, ad-hoc signed.
+- [ ] **SW-62 DMG and GitHub Releases.** Same scripts as Steadio: universal, ad-hoc signed. Before the first release, have someone on macOS 14 or 15 run `sfltool dumpbtm` without `sudo` (SW-05).
 - [ ] **SW-63 Auto-updates** with Sparkle.
 - [ ] **SW-64 Homebrew cask** in the repo's own tap.
 - [ ] **SW-65 Website** on GitHub Pages.

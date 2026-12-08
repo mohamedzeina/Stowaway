@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "Stowaway",
-    // Provisional: SW-05 decides between macOS 13 and 14.
+    // macOS 14 (SW-05): needed for @Observable, and the same as Steadio.
     platforms: [.macOS(.v14)],
     products: [
         .library(name: "StowawayCore", targets: ["StowawayCore"]),
