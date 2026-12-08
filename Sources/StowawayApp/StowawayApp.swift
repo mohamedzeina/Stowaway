@@ -9,5 +9,6 @@ struct StowawayApp: App {
             ContentView()
         }
         .defaultSize(width: 780, height: 680)
+        .commands { ItemCommands() }
     }
 }

@@ -10,6 +10,11 @@ struct ContentView: View {
     @State private var selection: BackgroundItem.ID?
     @State private var showingDetails = true
     @State private var filter = InventoryFilter()
+    @AppStorage("welcomeSeenVersion") private var welcomeSeenVersion = 0
+
+    private var selectedItem: BackgroundItem? {
+        model.inventory?.items.first { $0.id == selection }
+    }
 
     var body: some View {
         Group {
@@ -58,6 +63,11 @@ struct ContentView: View {
                 “sfltool” wants to make changes: that's the system tool Stowaway asks for the list. \
                 Stowaway only reads; it doesn't change anything.
                 """)
+        }
+        .focusedSceneValue(\.selectedItem, selectedItem)
+        .sheet(isPresented: Binding(get: { Welcome.shouldShow(seenVersion: welcomeSeenVersion) },
+                                    set: { if !$0 { welcomeSeenVersion = Welcome.version } })) {
+            WelcomeView { welcomeSeenVersion = Welcome.version }
         }
         .task { await model.read() }
         .onChange(of: model.inventory) { _, inventory in
@@ -249,7 +259,9 @@ struct ItemRow: View {
             SwitchLabel(state: item.switchState)
         }
         .padding(.vertical, 4)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(item.spokenDescription)
+        .accessibilityHint("Right-click or use the Item menu to show it in Finder or copy its path.")
     }
 }
 
