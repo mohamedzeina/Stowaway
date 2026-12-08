@@ -191,7 +191,15 @@ Done when the user can remove an unwanted item and get it back if something brea
 - [ ] **SW-44 Guard rails.** Refuse Apple's items and anything SIP protects; warn for items whose owner app is still installed; say what will stop working before confirming.
 - [ ] **SW-45 Items inside apps.** For `SMAppService` agents and login items, offer the switch-off from SW-41 and explain that removing them means removing the app.
 - [ ] **SW-46 Stale records spike.** Find out whether a single orphaned BTM record can be cleared without `sfltool resetbtm`. If not, explain the reset clearly and let the user choose it.
-- [ ] **SW-47 Undo.** A "Removed" list with restore: move the plist back and `launchctl bootstrap` it.
+- [~] **SW-47 Undo.** A "Removed" list with restore: move the plist back and `launchctl bootstrap` it.
+  - *So far:* `RemovedItem.list` reads the Removed folder (newest first; an entry with no readable note or no plist is skipped). `RemovedItem.restore`:
+    - refuses if something is already at the old path, for example a new copy from its app, so nothing is overwritten;
+    - recreates the folder if it's gone and moves the plist back;
+    - clears the entry, then runs `launchctl bootstrap <domain> <path>`. "Already loaded" counts as done. If the load fails, it says the item is back and will start at the next login.
+  - The window has a "Removed by Stowaway" section at the end of the list, with a Restore button on each entry. The welcome text now describes removal in the present tense, and its version went to 2, so it shows once more.
+  - 6 tests (`RestoreTests`).
+  - *Checked by hand:* a made-up entry in the real Removed folder was read without errors, then deleted. The section sits below the fold, so the screenshot didn't reach it.
+  - *Still to check:* Mohamed removes an agent he picks and restores it.
 - [ ] **SW-48 Activity log.** What Stowaway changed and when.
 
 ## M5 Watching (stretch)

@@ -147,3 +147,47 @@ extension RemovedItem {
         .sorted { $0.removedAt > $1.removedAt }
     }
 }
+
+// MARK: - Putting it back (SW-47)
+
+public enum RestoreOutcome: Sendable, Equatable {
+    /// Back where it was, and loaded again.
+    case done
+    /// Back where it was, but launchd wouldn't load it now; it starts at
+    /// the next login.
+    case backButNotLoaded(String)
+    case failed(String)
+}
+
+extension RemovedItem {
+    /// Move the plist back, load it again, and clear the entry. Refuses if
+    /// something is already at the old path (its app may have put a new
+    /// copy there), so nothing is overwritten.
+    public func restore(on system: System) -> RestoreOutcome {
+        let folder = removedFolder(home: system.homeDirectory)
+        let stored = storedPath(in: folder)
+        guard system.fileExists(atPath: stored) || system.destinationOfSymbolicLink(atPath: stored) != nil else {
+            return .failed("Its plist isn't in the Removed folder any more.")
+        }
+        if system.fileExists(atPath: originalPath) || system.destinationOfSymbolicLink(atPath: originalPath) != nil {
+            return .failed("Something is already at \(originalPath), perhaps a new copy from its app, so nothing was changed.")
+        }
+        do {
+            try system.createDirectory(atPath: (originalPath as NSString).deletingLastPathComponent)
+            try system.moveItem(atPath: stored, toPath: originalPath)
+        } catch {
+            return .failed("It couldn't be moved back, so nothing was changed. \(error)")
+        }
+        // The entry is only Stowaway's note now.
+        try? system.removeItem(atPath: "\(folder)/\(id)/\(Self.noteName)")
+        try? system.removeItem(atPath: "\(folder)/\(id)")
+        do {
+            _ = try system.launchctl(["bootstrap", domain, originalPath])
+        } catch let SystemError.failed(_, _, message) where message.contains("already loaded") {
+            return .done
+        } catch {
+            return .backButNotLoaded("It's back in place and will start at the next login, but launchd didn't load it now. \(error)")
+        }
+        return .done
+    }
+}

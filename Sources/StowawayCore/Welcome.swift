@@ -2,7 +2,7 @@
 /// changes nothing without asking, and how removal can be undone.
 public enum Welcome {
     /// Raise this when the promises change, so the screen shows once more.
-    public static let version = 1
+    public static let version = 2
 
     public struct Point: Sendable, Equatable {
         public var symbol: String
@@ -24,14 +24,14 @@ public enum Welcome {
         Point(symbol: "hand.raised",
               title: "It changes nothing on its own",
               text: """
-                  For now Stowaway only reads. When switching items off and removing them arrive, each change \
-                  waits for you to confirm it, and changes that affect the whole Mac ask for your password.
+                  Switching an item off or removing it always waits for you to confirm it first, and changes \
+                  that affect the whole Mac ask for your administrator password. macOS's own items are left alone.
                   """),
         Point(symbol: "arrow.uturn.backward",
-              title: "Removal will be undoable",
+              title: "Removal can be undone",
               text: """
-                  Stowaway won't delete files: a removed item's plist will be moved to Stowaway's own \
-                  Removed folder, and putting it back restores the item.
+                  Stowaway doesn't delete files: a removed item's plist is moved to Stowaway's own Removed \
+                  folder, and Restore puts it back.
                   """),
     ]
 

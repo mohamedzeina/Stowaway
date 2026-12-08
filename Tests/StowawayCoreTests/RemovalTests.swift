@@ -136,3 +136,68 @@ import Testing
         #expect(!live.fileExists(atPath: "\(root)/a/b/file"))
     }
 }
+
+/// SW-47: putting a removed item back.
+@Suite struct RestoreTests {
+    private let plist = "/Users/me/Library/LaunchAgents/org.example.sync.plist"
+
+    private func removed() throws -> (FakeSystem, RemovedItem) {
+        let system = FakeSystem()
+        try system.addPlist(plist, ["Label": "org.example.sync"])
+        var item = BackgroundItem(id: "a", name: "org.example.sync", kind: .agent, isLegacy: true, uids: [501],
+                                  job: LaunchdJob(path: plist, domain: .userAgent, label: "org.example.sync"), plistPath: plist)
+        item.runState = .notLoaded
+        guard case let .done(entry) = try item.removalPlan(userID: 501).get().perform(on: system) else {
+            throw CocoaError(.featureUnsupported)
+        }
+        return (system, entry)
+    }
+
+    @Test func movesItBackLoadsItAndClearsTheEntry() throws {
+        let (system, entry) = try removed()
+        #expect(entry.restore(on: system) == .done)
+        #expect(system.fileExists(atPath: plist))
+        #expect(system.launchctlCommands.last == ["bootstrap", "gui/501", plist])
+        #expect(RemovedItem.list(on: system).isEmpty)
+        #expect(!system.fileExists(atPath: "\(removedFolder(home: "/Users/me"))/\(entry.id)"))
+    }
+
+    @Test func neverOverwritesANewCopy() throws {
+        let (system, entry) = try removed()
+        try system.addPlist(plist, ["Label": "org.example.sync", "New": true])
+        guard case let .failed(message) = entry.restore(on: system) else { Issue.record("expected a refusal"); return }
+        #expect(message.contains("already at"))
+        #expect(RemovedItem.list(on: system).map(\.id) == [entry.id])   // still there to restore later
+        #expect(system.launchctlCommands.isEmpty)
+    }
+
+    @Test func alreadyLoadedCountsAsDone() throws {
+        let (system, entry) = try removed()
+        system.failLaunchctl("bootstrap", with: "Bootstrap failed: service already loaded")
+        #expect(entry.restore(on: system) == .done)
+    }
+
+    @Test func aFailedLoadStillPutsItBack() throws {
+        let (system, entry) = try removed()
+        system.failLaunchctl("bootstrap", with: "Bootstrap failed: 5: Input/output error")
+        guard case let .backButNotLoaded(message) = entry.restore(on: system) else { Issue.record("expected back but not loaded"); return }
+        #expect(message.contains("next login"))
+        #expect(system.fileExists(atPath: plist))
+        #expect(RemovedItem.list(on: system).isEmpty)
+    }
+
+    @Test func aFolderThatWasDeletedIsMadeAgain() throws {
+        let (system, entry) = try removed()
+        try system.removeItem(atPath: "/Users/me/Library/LaunchAgents")   // empty once the plist moved out
+        #expect(!system.fileExists(atPath: "/Users/me/Library/LaunchAgents"))
+        #expect(entry.restore(on: system) == .done)
+        #expect(system.fileExists(atPath: "/Users/me/Library/LaunchAgents"))
+    }
+
+    @Test func aMissingStoredPlistChangesNothing() throws {
+        let (system, entry) = try removed()
+        try system.removeItem(atPath: entry.storedPath(in: removedFolder(home: "/Users/me")))
+        guard case .failed = entry.restore(on: system) else { Issue.record("expected a failure"); return }
+        #expect(system.launchctlCommands.isEmpty)
+    }
+}

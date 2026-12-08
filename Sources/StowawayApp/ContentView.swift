@@ -19,6 +19,15 @@ struct ContentView: View {
         pendingChange = PendingChange(item, kind)
     }
 
+    private func restore(_ entry: RemovedItem) {
+        Task {
+            switch await model.restore(entry) {
+            case .done: break
+            case let .backButNotLoaded(message), let .failed(message): changeProblem = message
+            }
+        }
+    }
+
     private func perform(_ change: PendingChange) async {
         switch change.plan {
         case let .toggle(plan):
@@ -38,7 +47,7 @@ struct ContentView: View {
                 let shown = inventory.filtered(by: filter)
                 ItemList(inventory: shown, total: inventory.items.count, isFiltering: filter.isActive,
                          selection: $selection, showEverything: { confirmingEverything = true },
-                         requestChange: requestChange)
+                         requestChange: requestChange, removed: model.removed, restore: restore)
                     .inspector(isPresented: $showingDetails) {
                         DetailPane(inventory: shown, selection: selection, requestChange: requestChange)
                             .inspectorColumnWidth(min: 280, ideal: 340, max: 520)
@@ -119,6 +128,8 @@ struct ItemList: View {
     @Binding var selection: BackgroundItem.ID?
     let showEverything: () -> Void
     let requestChange: (BackgroundItem, ChangeKind) -> Void
+    let removed: [RemovedItem]
+    let restore: (RemovedItem) -> Void
 
     var body: some View {
         List(selection: $selection) {
@@ -138,6 +149,13 @@ struct ItemList: View {
                     }
                 } header: {
                     GroupHeader(group: group)
+                }
+            }
+            if !removed.isEmpty && !isFiltering {
+                Section("Removed by Stowaway") {
+                    ForEach(removed) { entry in
+                        RemovedRow(entry: entry, restore: { restore(entry) })
+                    }
                 }
             }
             if !inventory.launchdProblems.isEmpty {
@@ -352,5 +370,30 @@ struct BadgeView: View {
             .background(Capsule().fill((badge.isWarning ? Color.orange : Color.secondary).opacity(0.15)))
             .help(badge.explanation)
             .accessibilityLabel("\(badge.label): \(badge.explanation)")
+    }
+}
+
+/// Something Stowaway removed, with the button that puts it back (SW-47).
+struct RemovedRow: View {
+    let entry: RemovedItem
+    let restore: () -> Void
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(entry.title)
+                    .fontWeight(.medium)
+                Text("Removed \(entry.removedAt.formatted(date: .abbreviated, time: .shortened)) from \(entry.originalPath)")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            Spacer(minLength: 8)
+            Button("Restore", action: restore)
+                .help("Move its plist back to \(entry.originalPath) and load it again")
+        }
+        .padding(.vertical, 3)
+        .accessibilityElement(children: .combine)
     }
 }

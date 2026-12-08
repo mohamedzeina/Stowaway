@@ -8,6 +8,8 @@ import StowawayCore
 final class AppModel {
     private(set) var inventory: Inventory?
     private(set) var isReading = false
+    /// What Stowaway removed and can put back (SW-47), newest first.
+    private(set) var removed: [RemovedItem] = []
 
     /// Whether the user asked for the full list; reloading keeps the choice.
     private var wantsEverything = false
@@ -21,6 +23,7 @@ final class AppModel {
             Inventory.read(from: LiveSystem(), includingDump: includingDump)
         }.value
         inventory = result
+        removed = await Task.detached { RemovedItem.list(on: LiveSystem()) }.value
         // A cancelled or failed dump falls back to the folders (SW-16):
         // don't ask again on the next reload.
         if result.dumpProblem != nil { wantsEverything = false }
@@ -32,6 +35,15 @@ final class AppModel {
     func perform(_ plan: SwitchPlan) async -> SwitchOutcome {
         isReading = true
         let outcome = await Task.detached(priority: .userInitiated) { plan.perform(on: LiveSystem()) }.value
+        isReading = false
+        await read()
+        return outcome
+    }
+
+    /// Put a removed item back (SW-47), then read again.
+    func restore(_ entry: RemovedItem) async -> RestoreOutcome {
+        isReading = true
+        let outcome = await Task.detached(priority: .userInitiated) { entry.restore(on: LiveSystem()) }.value
         isReading = false
         await read()
         return outcome
