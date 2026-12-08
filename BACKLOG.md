@@ -40,7 +40,7 @@ The same idea as Steadio: the logic never runs commands or touches files itself.
 
 ## What the data looks like
 
-Checked on macOS 27.2 (2026-12-08): `sfltool dumpbtm` runs **without admin rights** and lists about 80 records in groups per user ID (`-2`, `0` and `501` on this Mac). Each record has a UUID, name, developer name, Team ID (when signed), type, flags, disposition, identifier, URL (an app, a plist, or a path inside an app bundle), executable path, generation, last use, bundle identifier and parent identifier.
+Checked on macOS 27.2: `sfltool dumpbtm` **needs an admin password**. It shows the system's own authorization dialog, unless an admin password was typed in the last few minutes, which is why it first seemed to run without one (corrected 2026-12-09). It lists about 80 records in groups per user ID (`-2`, `0` and `501` on this Mac). Each record has a UUID, name, developer name, Team ID (when signed), type, flags, disposition, identifier, URL (an app, a plist, or a path inside an app bundle), executable path, generation, last use, bundle identifier and parent identifier.
 
 - **Types seen:** app, developer, login item, agent, legacy agent, legacy daemon, Spotlight importer, Quick Look, background app refresh.
 - **Dispositions seen:** combinations of enabled/disabled, allowed/disallowed and notified/not notified, e.g. `[enabled, allowed, notified] (0xb)`. "Allowed" is the toggle in System Settings.
@@ -52,7 +52,7 @@ Checked on macOS 27.2 (2026-12-08): `sfltool dumpbtm` runs **without admin right
 These shape the plan. Each has an item below.
 
 - **The BTM dump is undocumented.** `sfltool dumpbtm` output is meant for people, not programs, and Apple can change it in any release. Parse it defensively, keep real dumps as test fixtures, and fall back to scanning the launchd folders when parsing fails (SW-10, SW-11).
-- **Older macOS may need admin rights to read it.** It works without on macOS 27.2. The minimum is macOS 14 (SW-05); 14 and 15 are unchecked, so the app must cope with the dump failing (SW-16).
+- **Reading the dump needs an admin password.** `sfltool dumpbtm` asks through the system's dialog on macOS 27.2 (and presumably 14 and 15). Asking every time the app opens would be poor, so the app needs a plan for when to ask (SW-17) and a useful list without it: the launchd folders can be read freely (SW-11, SW-16).
 - **Removing the wrong thing breaks apps.** Deleting a helper can stop VPNs, backup tools or drivers from working. Removal must always be reversible (move, never delete), explain what will stop working, and refuse Apple's items (SW-44).
 - **System-wide items need admin rights to remove.** Files in `/Library` belong to root. A privileged helper (`SMAppService` daemon) needs a signed app, which means the paid Apple Developer Program. SW-40 chose the free path: an admin password prompt for each removal.
 - **Some items can't be removed on their own.** Modern agents and login items live inside their app. Stowaway can only switch them off (the same toggle as System Settings) or point at the app (SW-45).
@@ -68,7 +68,7 @@ These shape the plan. Each has an item below.
 - [x] **SW-04 App target.** A regular window app (Dock icon, one main window), since this is an inspector you open, not a menu bar tool. `scripts/bundle-app.sh` builds `build/Stowaway.app`, as in Steadio, ad-hoc signed and with the real SDK stamped in.
   - *Tests:* `scripts/check-app.sh` checks the finished bundle (valid Info.plist, version matching `Stowaway.swift`, bundle ID, no `LSUIElement`, executable, signature, minimum macOS and SDK in the binary); CI runs it after bundling. Checked that it fails on a broken bundle. Checked by hand: opened with `open`, it has a Dock icon, its window and the standard menus, and quits cleanly.
 - [x] **SW-05 Minimum macOS.** Background Task Management arrived in macOS 13. Pick 13 or 14 after checking whether `sfltool dumpbtm` needs admin rights there.
-  - *Decision (2026-12-09):* **macOS 14.** SwiftUI's `@Observable` needs it, it matches Steadio so code can move between the two, and macOS 13 no longer gets security updates. Neither 13 nor 14 could be tested here, so whether the dump needs admin rights on 14 and 15 is still open: SW-16 handles it failing, and someone on Sonoma or Sequoia should run `sfltool dumpbtm` once before release (SW-62).
+  - *Decision (2026-12-09):* **macOS 14.** SwiftUI's `@Observable` needs it, it matches Steadio so code can move between the two, and macOS 13 no longer gets security updates. The dump needs an admin password on 27.2 too (found later the same day), so that's no longer a reason to prefer either. Someone on Sonoma or Sequoia should still run it once before release (SW-62).
 
 ## M1 Reading background items
 
@@ -82,7 +82,8 @@ Done when `stowaway list` shows every item System Settings shows, with its type,
 - [ ] **SW-13 `System` protocol and fake.** Running `sfltool`, reading files and looking up apps sit behind a protocol, with a fake for tests.
 - [ ] **SW-14 `stowaway list`.** Prints items grouped by owner; `--json` for scripts. Accept: matches System Settings → Login Items & Extensions on this Mac.
 - [ ] **SW-15 Which users.** Decide what to show from the `-2`, `0` and current-user groups: probably the current user plus system-wide items, labelled as such.
-- [ ] **SW-16 When the dump fails.** If `sfltool dumpbtm` fails or wants admin rights (possibly on macOS 14 and 15), fall back to the launchd folders (SW-11) and say in the app why the list may be incomplete. Tests: the fake system returning an error, empty output and a permission message.
+- [ ] **SW-16 When the dump fails.** If `sfltool dumpbtm` fails, or the user cancels the password dialog, fall back to the launchd folders (SW-11) and say in the app why the list may be incomplete. Tests: the fake system returning an error, empty output, a cancelled password prompt.
+- [ ] **SW-17 When to ask for the password** (decision). `sfltool dumpbtm` needs one. Options: ask on every launch; or open with the launchd-folder list straight away and offer "Show everything" that runs the dump (and its password dialog) on request. The second looks better; check what the dialog says first, since it names `sfltool`, not Stowaway.
 
 ## M2 Explaining each item
 
