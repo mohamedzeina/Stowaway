@@ -42,6 +42,9 @@ public struct BackgroundItem: Sendable, Equatable, Identifiable {
     public var plistProblem: String?
     /// How the owner was guessed, when no BTM record names it (SW-20).
     public var ownerGuess: OwnerGuess?
+    /// Files it needs that aren't there (SW-22); empty until
+    /// `Inventory.findingOrphans` has looked.
+    public var missingFiles: [MissingFile] = []
 
     public init(id: String, name: String, kind: BTMItemType.Kind, isLegacy: Bool, uids: [Int] = [],
                 record: BTMRecord? = nil, job: LaunchdJob? = nil, plistPath: String? = nil,
@@ -493,3 +496,65 @@ private func resolve(_ path: String, in appPath: String?) -> String {
 private func standardized(_ path: String) -> String { (path as NSString).standardizingPath }
 
 private func fileName(_ path: String) -> String { (path as NSString).lastPathComponent }
+
+// MARK: - Orphans (SW-22)
+
+/// A file an item needs that isn't there.
+public struct MissingFile: Sendable, Equatable {
+    public enum Kind: Sendable, Equatable {
+        /// The owner app: it was deleted, or moved since it registered.
+        case app
+        /// The program the item runs.
+        case program
+        /// The launchd plist a BTM record points to.
+        case plist
+        /// The login item, plug-in or app bundle itself.
+        case bundle
+    }
+
+    public var kind: Kind
+    public var path: String
+
+    public init(_ kind: Kind, _ path: String) {
+        self.kind = kind
+        self.path = path
+    }
+}
+
+extension BackgroundItem {
+    /// Left behind by something that's gone: the main thing people want to
+    /// clean up (SW-22). Set by `Inventory.findingOrphans`.
+    public var isOrphan: Bool { !missingFiles.isEmpty }
+}
+
+extension Inventory {
+    /// The same inventory with `missingFiles` filled in for every item,
+    /// checking files with `exists`. A file inside a missing app isn't
+    /// listed again; relative paths and bare command names aren't checked.
+    public func findingOrphans(exists: (String) -> Bool) -> Inventory {
+        var inventory = self
+        for g in inventory.groups.indices {
+            let appPath = inventory.groups[g].owner.flatMap { $0.kind == .app ? $0.appPath : nil }
+            let appGone = appPath.map { !exists($0) } ?? false
+            for i in inventory.groups[g].items.indices {
+                let item = inventory.groups[g].items[i]
+                var missing: [MissingFile] = []
+                if appGone, let appPath { missing.append(MissingFile(.app, appPath)) }
+                let insideGoneApp: (String) -> Bool = { path in
+                    appGone && appPath.map { path == $0 || path.hasPrefix($0 + "/") } == true
+                }
+                let candidates: [(MissingFile.Kind, String?)] = [
+                    (.bundle, item.bundlePath),
+                    // A plist that's there but unreadable has `plistProblem` instead.
+                    (.plist, item.plistProblem == nil ? item.plistPath : nil),
+                    (.program, item.executablePath),
+                ]
+                for case let (kind, path?) in candidates where path.hasPrefix("/") && !insideGoneApp(path) && !exists(path) {
+                    if !missing.contains(MissingFile(kind, path)) { missing.append(MissingFile(kind, path)) }
+                }
+                inventory.groups[g].items[i].missingFiles = missing
+            }
+        }
+        return inventory
+    }
+}

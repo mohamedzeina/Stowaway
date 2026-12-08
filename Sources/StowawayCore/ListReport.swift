@@ -34,6 +34,14 @@ public struct ListReport: Sendable, Equatable, Codable {
         /// When no BTM record names the owner: `program inside the app` or
         /// `label matches the app` (SW-20).
         public var ownerGuess: String?
+        /// Files it needs that aren't there: `app`, `program`, `plist` or
+        /// `bundle`, with the path (SW-22).
+        public var missing: [Missing]
+    }
+
+    public struct Missing: Sendable, Equatable, Codable {
+        public var kind: String
+        public var path: String
     }
 
     public struct Group: Sendable, Equatable, Codable {
@@ -106,6 +114,9 @@ public struct ListReport: Sendable, Equatable, Codable {
                 let file = item.plist ?? item.bundle ?? item.executable ?? ""
                 var line = "  " + pad(item.name, nameWidth) + "  " + pad(kindLabel(item), kindWidth) + "  " + pad(item.scope, scopeWidth) + "  " + pad(item.state, 8) + "  " + file
                 if let problem = item.problem { line += " (\(problem))" }
+                if !item.missing.isEmpty {
+                    line += "  ← left behind: " + item.missing.map { "\($0.kind) gone (\($0.path))" }.joined(separator: ", ")
+                }
                 while line.hasSuffix(" ") { line.removeLast() }
                 lines.append(line)
             }
@@ -174,6 +185,15 @@ extension ListReport.Item {
                       case .programInsideApp: "program inside the app"
                       case .labelMatchesApp: "label matches the app"
                       }
+                  },
+                  missing: item.missingFiles.map { missing in
+                      let kind = switch missing.kind {
+                      case .app: "app"
+                      case .program: "program"
+                      case .plist: "plist"
+                      case .bundle: "bundle"
+                      }
+                      return ListReport.Missing(kind: kind, path: missing.path)
                   })
     }
 }

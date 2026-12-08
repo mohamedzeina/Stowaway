@@ -170,7 +170,7 @@ extension Inventory {
         var inventory = merge(dump: dump, scan: scan, homes: [system.userID: system.homeDirectory],
                               currentUserID: system.userID, apps: AppCatalog(system))
         inventory.dumpProblem = problem
-        return inventory
+        return inventory.findingOrphans(exists: { system.fileExists(atPath: $0) })
     }
 
     /// A failure whose message mentions cancelling is the user saying no to
