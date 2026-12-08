@@ -20,5 +20,6 @@ Stowaway is a macOS app that shows what runs in the background on a Mac (the ite
 ## Facts learned
 
 - `sfltool dumpbtm` **needs an admin password** on macOS 27.2: it opens the system authorization dialog and waits, unless a password was typed in the last few minutes (which once made it look like it needed none). It prints records grouped by user ID (`-2`, `0` and the user's own); the format is in `BACKLOG.md` under "What the data looks like". `BTMDump.parse` reads it (SW-10).
+- The launchd folders need no password to read. `LaunchdScan.scan` reads them (SW-11). Real Macs have empty `<dict/>` plists (Google's old updater leaves them), which launchd ignores.
 - The minimum is macOS 14 (SW-05), set in `Package.swift` and `scripts/Info.plist`; `check-app.sh` fails if they disagree.
 - Removal of system-wide items will use an admin password prompt, not a privileged helper (SW-40).
