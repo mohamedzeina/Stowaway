@@ -5,7 +5,8 @@ Stowaway is a macOS app that shows what runs in the background on a Mac (the ite
 ## Working agreements
 
 - **Commits:** small and meaningful, one logical step each, conventional style (`feat(core): …`, `fix: …`, `docs: …`, `build: …`), referencing the backlog item (`(SW-12)`). **No `Co-Authored-By` lines.** Tick the item in `BACKLOG.md` in the same commit. Push when a feature or milestone is done.
-- **Every commit builds** (`swift build`), and tests pass once they exist.
+- **Every feature comes with tests, in the same commit.** New logic in `StowawayCore` gets Swift Testing tests that cover the normal case and the awkward ones (missing fields, unknown values, empty input). Code that has to touch the real system (running `sfltool`, reading `/Library`, removing files) sits behind the `System` protocol so the logic can be tested with the fake and fixtures. Code that can't be unit-tested (SwiftUI views, the live system calls themselves) is checked by hand, and the backlog item says how it was checked. A backlog item isn't ticked until its tests pass.
+- **Every commit builds and passes its tests** (`swift build`, `swift test`).
 - **Never change the user's background items while developing.** Reading (`sfltool dumpbtm`, the launchd folders) is fine. Switching off, moving or removing a real item, and `sfltool resetbtm` above all, only happens with the user's say-so, on an item they name. Test removal against fixtures and temporary folders.
 
 ## Architecture
