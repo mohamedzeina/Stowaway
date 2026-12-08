@@ -6,7 +6,7 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done
 
 ## Now / next / later
 
-- **Now:** M0 is done: the package builds (SW-01), has tests (SW-02), CI (SW-03) and the app bundle (SW-04), and targets macOS 14 and later (SW-05). The icon is in (SW-34). M1: the dump is parsed (SW-10); the launchd folders are read (SW-11); next is merging the two (SW-12). Waiting on a decision: SW-17.
+- **Now:** M0 is done: the package builds (SW-01), has tests (SW-02), CI (SW-03) and the app bundle (SW-04), and targets macOS 14 and later (SW-05). The icon is in (SW-34). M1: the dump is parsed (SW-10); the launchd folders are read (SW-11) and merged with it (SW-12); next is the `System` protocol (SW-13) and `stowaway list` (SW-14). Waiting on a decision: SW-17.
 - **Next:** M1, reading every background item, and M2, explaining each one.
 - **Later:** M3 app, M4 safe removal, M5 watching, M6 release.
 
@@ -80,7 +80,10 @@ Done when `stowaway list` shows every item System Settings shows, with its type,
 - [x] **SW-11 Scan the launchd folders.** Read every plist in `~/Library/LaunchAgents`, `/Library/LaunchAgents` and `/Library/LaunchDaemons`: label, program or arguments, `RunAtLoad`, `KeepAlive`, `StartInterval`. Also finds items the BTM dump misses.
   - *Done:* `LaunchdScan.scan` and `LaunchdJob.parse` in `LaunchdJob.swift`. Also reads calendar schedules, watched paths, `Disabled` and symbolic links (Homebrew). Missing folders are skipped; broken, empty or dangling files become `problems`. Needs no password. 19 tests (`LaunchdJobTests`) in temporary folders.
   - *Checked by hand,* read-only, on this Mac's folders (`STOWAWAY_REAL_FOLDERS=1 swift test --filter readsTheRealFolders`): 19 jobs and 2 problems, both empty `<dict/>` plists left by Google's old updater. Those are the kind of leftover SW-22 should flag.
-- [ ] **SW-12 Merge them.** One `BackgroundItem` per real thing: a BTM record matched to its plist and executable, grouped under its parent app or developer the way System Settings groups them.
+- [x] **SW-12 Merge them.** One `BackgroundItem` per real thing: a BTM record matched to its plist and executable, grouped under its parent app or developer the way System Settings groups them.
+  - *Done:* `Inventory.merge(dump:scan:)` in `Inventory.swift`, pure. App and developer records become `ItemOwner`s; every other record is a `BackgroundItem`. Legacy records are matched to their plist by path (or where a link points), then by label within the same kind of folder. A record listed under several users is one item. Paths inside an app (`Contents/…`) are resolved against the app. Jobs no record matches become items of their own, so the list still works without the dump (SW-16). An unreadable plist is attached to its record (SW-22). Owners named but not in the dump (`2.com.apple.weather`) get a placeholder. 16 tests (`InventoryTests`).
+  - *Found on the real dump:* an **enabled app record with nothing under it is an app that opens at login** (5 on this Mac, Steadio among them), so it's also an item of its own; disabled app records are only parents. To confirm against System Settings' "Open at Login" list in SW-14.
+  - *Checked by hand,* read-only, with a dump from this Mac and its real folders (`STOWAWAY_REAL_DUMP=<file> swift test --filter mergesARealDump`): 80 records and 19 jobs give 37 items in 30 groups; every job matched a record, and no legacy record lost its plist.
 - [ ] **SW-13 `System` protocol and fake.** Running `sfltool`, reading files and looking up apps sit behind a protocol, with a fake for tests.
 - [ ] **SW-14 `stowaway list`.** Prints items grouped by owner; `--json` for scripts. Accept: matches System Settings → Login Items & Extensions on this Mac.
 - [ ] **SW-15 Which users.** Decide what to show from the `-2`, `0` and current-user groups: probably the current user plus system-wide items, labelled as such.

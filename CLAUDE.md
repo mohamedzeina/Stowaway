@@ -4,8 +4,8 @@ Stowaway is a macOS app that shows what runs in the background on a Mac (the ite
 
 ## Where we left off (2026-12-09, end of session)
 
-- **Done:** M0 foundation (SW-01 to SW-05: package, tests, CI, app bundle, macOS 14 minimum). M1 so far: SW-10 parses `sfltool dumpbtm`, SW-11 reads the launchd folders. SW-34, the porthole icon, is in. SW-40 decided: removal of system-wide items uses an admin password prompt. 47 tests pass.
-- **Next:** SW-12, merging the BTM records with the launchd jobs into one `BackgroundItem` per real thing, then SW-13 (the `System` protocol and fake) and SW-14 (`stowaway list`).
+- **Done:** M0 foundation (SW-01 to SW-05: package, tests, CI, app bundle, macOS 14 minimum). M1 so far: SW-10 parses `sfltool dumpbtm`, SW-11 reads the launchd folders, SW-12 merges them into `Inventory` (grouped `BackgroundItem`s). SW-34, the porthole icon, is in. SW-40 decided: removal of system-wide items uses an admin password prompt. 64 tests pass.
+- **Next:** SW-13 (the `System` protocol and fake), then SW-14 (`stowaway list`). SW-14's acceptance check should confirm that enabled app records with no children are System Settings' "Open at Login" apps (SW-12 assumes so).
 - **Open decision for Mohamed:** SW-17, when the app asks for the password that `sfltool dumpbtm` needs. Recommended: open with the launchd-folder list straight away and offer "Show everything" to run the dump on request, rather than asking on every launch.
 - **CI:** GitHub's macOS runners queued for a long time on 2026-12-08 and 2026-12-09; each push cancelled the waiting run. The last run that actually ran (`26af10d`) passed. Check the latest one at https://github.com/mohamedzeina/Stowaway/actions; everything passes locally.
 - **Found on this Mac, not committed:** 80 BTM records; 19 launchd jobs; two empty `<dict/>` plists from Google's old updater in `~/Library/LaunchAgents` (a real-world example for SW-22).
@@ -28,7 +28,7 @@ Stowaway is a macOS app that shows what runs in the background on a Mac (the ite
 
 ## Facts learned
 
-- `sfltool dumpbtm` **needs an admin password** on macOS 27.2: it opens the system authorization dialog and waits, unless a password was typed in the last few minutes (which once made it look like it needed none). It prints records grouped by user ID (`-2`, `0` and the user's own); the format is in `BACKLOG.md` under "What the data looks like". `BTMDump.parse` reads it (SW-10).
+- `sfltool dumpbtm` **needs an admin password** on macOS 27.2: it opens the system authorization dialog and waits, unless a password was typed in the last few minutes (which once made it look like it needed none). It prints records grouped by user ID (`-2`, `0` and the user's own); the format is in `BACKLOG.md` under "What the data looks like". `BTMDump.parse` reads it (SW-10). An enabled `app` record with nothing under it is an app that opens at login (SW-12).
 - The launchd folders need no password to read. `LaunchdScan.scan` reads them (SW-11). Real Macs have empty `<dict/>` plists (Google's old updater leaves them), which launchd ignores.
 - The minimum is macOS 14 (SW-05), set in `Package.swift` and `scripts/Info.plist`; `check-app.sh` fails if they disagree.
 - Removal of system-wide items will use an admin password prompt, not a privileged helper (SW-40).

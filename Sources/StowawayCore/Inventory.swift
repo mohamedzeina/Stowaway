@@ -1,0 +1,335 @@
+import Foundation
+
+/// One thing that starts or runs in the background (SW-12): a BTM record
+/// matched to its launchd plist, or either one on its own. BTM records that
+/// are apps or developers are the `ItemOwner`s items are grouped under, the
+/// way System Settings groups them; an enabled app record is also an item
+/// of its own, the app opening at login.
+public struct BackgroundItem: Sendable, Equatable, Identifiable {
+    public enum Source: Sendable, Equatable {
+        /// A BTM record and the plist it points to.
+        case both
+        /// Only a BTM record: a modern item inside an app, or a plist that's gone.
+        case btmOnly
+        /// Only a plist: the dump wasn't read, or it doesn't list this job.
+        case launchdOnly
+    }
+
+    /// The BTM identifier (`16.com.example.daemon`), or `plist:` and the
+    /// plist's path for a job the dump doesn't list.
+    public var id: String
+    public var name: String
+    public var kind: BTMItemType.Kind
+    /// A plist in a LaunchAgents or LaunchDaemons folder, rather than
+    /// something registered from inside an app.
+    public var isLegacy: Bool
+    /// The dump's user groups this item appears in (`-2`, `0`, `501`).
+    public var uids: [Int]
+    public var record: BTMRecord?
+    public var job: LaunchdJob?
+    /// The plist, as an absolute path (paths inside an app are resolved
+    /// against the app).
+    public var plistPath: String?
+    /// The program it runs, as an absolute path when it can be resolved.
+    public var executablePath: String?
+    /// The identifier of the app or developer it belongs to.
+    public var ownerIdentifier: String?
+    /// Why the plist the record points to couldn't be read, if it couldn't.
+    public var plistProblem: String?
+
+    public init(id: String, name: String, kind: BTMItemType.Kind, isLegacy: Bool, uids: [Int] = [],
+                record: BTMRecord? = nil, job: LaunchdJob? = nil, plistPath: String? = nil,
+                executablePath: String? = nil, ownerIdentifier: String? = nil, plistProblem: String? = nil) {
+        self.id = id
+        self.name = name
+        self.kind = kind
+        self.isLegacy = isLegacy
+        self.uids = uids
+        self.record = record
+        self.job = job
+        self.plistPath = plistPath
+        self.executablePath = executablePath
+        self.ownerIdentifier = ownerIdentifier
+        self.plistProblem = plistProblem
+    }
+
+    public var source: Source {
+        switch (record, job) {
+        case (.some, .some): .both
+        case (.some, .none): .btmOnly
+        default: .launchdOnly
+        }
+    }
+
+    /// The BTM state, when the dump lists it. "Allowed" is the System Settings switch.
+    public var disposition: BTMDisposition? { record?.disposition }
+}
+
+/// The app or developer a group of items belongs to.
+public struct ItemOwner: Sendable, Equatable {
+    public enum Kind: Sendable, Equatable { case app, developer }
+
+    /// The BTM identifier: `2.com.example.app` for apps, a name for developers.
+    public var identifier: String
+    public var name: String
+    public var kind: Kind
+    public var bundleIdentifier: String?
+    /// For apps, the app bundle's path.
+    public var appPath: String?
+    public var developerName: String?
+    public var teamIdentifier: String?
+    /// The owner's own record, or `nil` when items name a parent the dump
+    /// doesn't list (Apple's apps, for background app refresh).
+    public var record: BTMRecord?
+
+    public init(identifier: String, name: String, kind: Kind, bundleIdentifier: String? = nil,
+                appPath: String? = nil, developerName: String? = nil, teamIdentifier: String? = nil,
+                record: BTMRecord? = nil) {
+        self.identifier = identifier
+        self.name = name
+        self.kind = kind
+        self.bundleIdentifier = bundleIdentifier
+        self.appPath = appPath
+        self.developerName = developerName
+        self.teamIdentifier = teamIdentifier
+        self.record = record
+    }
+}
+
+/// Items under one owner. `owner` is `nil` for items with no known owner,
+/// which are always the last group; SW-20 will guess owners for them.
+public struct ItemGroup: Sendable, Equatable {
+    public var owner: ItemOwner?
+    public var items: [BackgroundItem]
+
+    public init(owner: ItemOwner?, items: [BackgroundItem]) {
+        self.owner = owner
+        self.items = items
+    }
+}
+
+/// Everything Stowaway found, merged and grouped.
+public struct Inventory: Sendable, Equatable {
+    public var groups: [ItemGroup]
+    /// Lines of the dump that couldn't be read (`BTMDump.warnings`).
+    public var dumpWarnings: [String]
+    /// Plists that couldn't be read and that no record points to.
+    public var launchdProblems: [LaunchdProblem]
+
+    public init(groups: [ItemGroup] = [], dumpWarnings: [String] = [], launchdProblems: [LaunchdProblem] = []) {
+        self.groups = groups
+        self.dumpWarnings = dumpWarnings
+        self.launchdProblems = launchdProblems
+    }
+
+    public var items: [BackgroundItem] { groups.flatMap(\.items) }
+}
+
+// MARK: - Merging
+
+extension Inventory {
+    /// Merge the BTM dump (or `nil` when it couldn't be read, SW-16) with
+    /// the launchd folders. Pure: touches no files.
+    ///
+    /// A legacy record is matched to a job by the plist's path (or where a
+    /// link points), and failing that by label, within the same kind of
+    /// folder. A record listed under several users is one item. Jobs no
+    /// record matches become items of their own.
+    public static func merge(dump: BTMDump?, scan: LaunchdScan) -> Inventory {
+        let records = dump.map(uniqueRecords) ?? []
+        let owners = findOwners(records)
+        var matcher = JobMatcher(scan.jobs)
+        var problemsByPath = Dictionary(scan.problems.map { (standardized($0.path), $0) }, uniquingKeysWith: { a, _ in a })
+
+        var items: [BackgroundItem] = []
+        for (record, uids) in records where !isOwner(record) {
+            let ownerID = parentIdentifier(of: record, in: records)
+            let appPath = ownerID.flatMap { owners[$0]?.appPath }
+            let kind = record.type?.kind ?? .unknown
+            let isLegacy = record.type?.isLegacy ?? record.flags?.isLegacy ?? false
+            let url = record.url.map { resolve($0, in: appPath) }
+            let job = isLegacy ? matcher.take(plist: url, label: label(of: record), kind: kind) : nil
+            let plistPath = job?.path ?? url.flatMap { $0.hasSuffix(".plist") ? $0 : nil }
+            let problem = plistPath.flatMap { problemsByPath.removeValue(forKey: standardized($0)) }
+            items.append(BackgroundItem(
+                id: record.identifier ?? record.uuid ?? url ?? record.name ?? "record",
+                name: record.name ?? label(of: record) ?? url.map(fileName) ?? "Unnamed item",
+                kind: kind,
+                isLegacy: isLegacy,
+                uids: uids,
+                record: record,
+                job: job,
+                plistPath: plistPath,
+                executablePath: record.executablePath.map { resolve($0, in: appPath) } ?? job?.executable,
+                ownerIdentifier: ownerID,
+                plistProblem: problem?.reason
+            ))
+        }
+        // An enabled app record is the app itself opening at login (seen on
+        // macOS 27.2: such records have nothing under them). Disabled ones
+        // are only parents.
+        for (record, uids) in records where record.type?.kind == .app && record.disposition?.isEnabled == true {
+            guard let id = record.identifier, let owner = owners[id] else { continue }
+            items.append(BackgroundItem(id: id, name: owner.name, kind: .app, isLegacy: false, uids: uids,
+                                        record: record, ownerIdentifier: id))
+        }
+        for job in matcher.remaining {
+            items.append(BackgroundItem(
+                id: "plist:" + job.path,
+                name: job.label ?? fileName(job.path),
+                kind: job.domain == .daemon ? .daemon : .agent,
+                isLegacy: true,
+                job: job,
+                plistPath: job.path,
+                executablePath: job.executable
+            ))
+        }
+
+        return Inventory(
+            groups: group(items, owners: owners),
+            dumpWarnings: dump?.warnings ?? [],
+            launchdProblems: scan.problems.filter { problemsByPath[standardized($0.path)] != nil }
+        )
+    }
+
+    /// Records in dump order, one per identifier, with every user group
+    /// each appears in.
+    private static func uniqueRecords(_ dump: BTMDump) -> [(BTMRecord, [Int])] {
+        var result: [(BTMRecord, [Int])] = []
+        var index: [String: Int] = [:]
+        for group in dump.groups {
+            for record in group.records {
+                guard let key = record.identifier else {
+                    result.append((record, [group.uid]))
+                    continue
+                }
+                if let at = index[key] {
+                    if !result[at].1.contains(group.uid) { result[at].1.append(group.uid) }
+                } else {
+                    index[key] = result.count
+                    result.append((record, [group.uid]))
+                }
+            }
+        }
+        return result
+    }
+
+    private static func isOwner(_ record: BTMRecord) -> Bool {
+        [.app, .developer].contains(record.type?.kind)
+    }
+
+    /// Owners by identifier: every app and developer record.
+    private static func findOwners(_ records: [(BTMRecord, [Int])]) -> [String: ItemOwner] {
+        var owners: [String: ItemOwner] = [:]
+        for (record, _) in records where isOwner(record) {
+            guard let id = record.identifier else { continue }
+            let isApp = record.type?.kind == .app
+            owners[id] = ItemOwner(
+                identifier: id,
+                name: record.name ?? record.bundleIdentifier ?? strippedIdentifier(id),
+                kind: isApp ? .app : .developer,
+                bundleIdentifier: record.bundleIdentifier,
+                appPath: isApp ? record.url : nil,
+                developerName: record.developerName,
+                teamIdentifier: record.teamIdentifier,
+                record: record
+            )
+        }
+        return owners
+    }
+
+    /// `Parent Identifier`, or else the owner whose embedded list names it.
+    private static func parentIdentifier(of record: BTMRecord, in records: [(BTMRecord, [Int])]) -> String? {
+        if let parent = record.parentIdentifier { return parent }
+        guard let id = record.identifier else { return nil }
+        return records.first { isOwner($0.0) && $0.0.embeddedItemIdentifiers.contains(id) }?.0.identifier
+    }
+
+    private static func group(_ items: [BackgroundItem], owners: [String: ItemOwner]) -> [ItemGroup] {
+        var byOwner: [String: [BackgroundItem]] = [:]
+        var unowned: [BackgroundItem] = []
+        for item in items {
+            if let id = item.ownerIdentifier { byOwner[id, default: []].append(item) } else { unowned.append(item) }
+        }
+        let byName: (BackgroundItem, BackgroundItem) -> Bool = {
+            $0.name.localizedStandardCompare($1.name) == .orderedAscending
+        }
+        var groups = byOwner.map { id, items in
+            ItemGroup(owner: owners[id] ?? placeholderOwner(id), items: items.sorted(by: byName))
+        }
+        groups.sort { a, b in
+            let order = a.owner!.name.localizedStandardCompare(b.owner!.name)
+            return order == .orderedSame ? a.owner!.identifier < b.owner!.identifier : order == .orderedAscending
+        }
+        if !unowned.isEmpty { groups.append(ItemGroup(owner: nil, items: unowned.sorted(by: byName))) }
+        return groups
+    }
+
+    /// An owner the dump names but doesn't list, like `2.com.apple.weather`.
+    private static func placeholderOwner(_ id: String) -> ItemOwner {
+        let isApp = typeValue(of: id) == 0x2
+        return ItemOwner(identifier: id, name: strippedIdentifier(id), kind: isApp ? .app : .developer,
+                         bundleIdentifier: isApp ? strippedIdentifier(id) : nil)
+    }
+}
+
+/// Hands out each launchd job at most once.
+private struct JobMatcher {
+    private var jobs: [LaunchdJob]
+    private var taken: Set<Int> = []
+
+    init(_ jobs: [LaunchdJob]) { self.jobs = jobs }
+
+    var remaining: [LaunchdJob] { jobs.indices.filter { !taken.contains($0) }.map { jobs[$0] } }
+
+    mutating func take(plist: String?, label: String?, kind: BTMItemType.Kind) -> LaunchdJob? {
+        let free = jobs.indices.filter { !taken.contains($0) }
+        let byPath = plist.map(standardized).flatMap { path in
+            free.first { standardized(jobs[$0].path) == path || jobs[$0].linkDestination.map(standardized) == path }
+        }
+        let byLabel = label.flatMap { label in
+            free.first { jobs[$0].label == label && fits(jobs[$0].domain, kind) }
+        }
+        guard let index = byPath ?? byLabel else { return nil }
+        taken.insert(index)
+        return jobs[index]
+    }
+
+    /// Agents live in the LaunchAgents folders, daemons in LaunchDaemons.
+    private func fits(_ domain: LaunchdFolder.Domain, _ kind: BTMItemType.Kind) -> Bool {
+        switch kind {
+        case .daemon: domain == .daemon
+        case .agent: domain != .daemon
+        default: true
+        }
+    }
+}
+
+// MARK: - Helpers
+
+/// "16.com.example.daemon" → 16; nil when there's no number in front.
+private func typeValue(of identifier: String) -> Int? {
+    guard let dot = identifier.firstIndex(of: ".") else { return nil }
+    return Int(identifier[..<dot])
+}
+
+/// "16.com.example.daemon" → "com.example.daemon"; other identifiers as they are.
+private func strippedIdentifier(_ identifier: String) -> String {
+    guard typeValue(of: identifier) != nil, let dot = identifier.firstIndex(of: ".") else { return identifier }
+    return String(identifier[identifier.index(after: dot)...])
+}
+
+/// The launchd label a legacy record's identifier carries.
+private func label(of record: BTMRecord) -> String? {
+    record.identifier.flatMap { typeValue(of: $0) != nil ? strippedIdentifier($0) : nil }
+}
+
+/// Paths in the dump inside an app (`Contents/…`) are relative to the app.
+private func resolve(_ path: String, in appPath: String?) -> String {
+    guard !path.hasPrefix("/"), let appPath else { return path }
+    return (appPath as NSString).appendingPathComponent(path)
+}
+
+private func standardized(_ path: String) -> String { (path as NSString).standardizingPath }
+
+private func fileName(_ path: String) -> String { (path as NSString).lastPathComponent }
