@@ -7,11 +7,17 @@ import SwiftUI
 struct ContentView: View {
     @State private var model = AppModel()
     @State private var confirmingEverything = false
+    @State private var selection: BackgroundItem.ID?
+    @State private var showingDetails = true
 
     var body: some View {
         Group {
             if let inventory = model.inventory {
-                ItemList(inventory: inventory, showEverything: { confirmingEverything = true })
+                ItemList(inventory: inventory, selection: $selection, showEverything: { confirmingEverything = true })
+                    .inspector(isPresented: $showingDetails) {
+                        DetailPane(inventory: inventory, selection: selection)
+                            .inspectorColumnWidth(min: 280, ideal: 340, max: 520)
+                    }
             } else {
                 ProgressView("Reading background items…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -21,6 +27,13 @@ struct ContentView: View {
         .toolbar {
             ToolbarItemGroup {
                 if model.isReading { ProgressView().controlSize(.small) }
+                Button {
+                    showingDetails.toggle()
+                } label: {
+                    Label("Details", systemImage: "sidebar.trailing")
+                }
+                .help(showingDetails ? "Hide details" : "Show details")
+                .keyboardShortcut("i", modifiers: [.command, .option])
                 Button {
                     Task { await model.read() }
                 } label: {
@@ -42,15 +55,22 @@ struct ContentView: View {
                 """)
         }
         .task { await model.read() }
+        .onChange(of: model.inventory) { _, inventory in
+            // Keep the selection if the item is still there; otherwise the first item.
+            if let inventory, !inventory.items.contains(where: { $0.id == selection }) {
+                selection = inventory.items.first?.id
+            }
+        }
     }
 }
 
 struct ItemList: View {
     let inventory: Inventory
+    @Binding var selection: BackgroundItem.ID?
     let showEverything: () -> Void
 
     var body: some View {
-        List {
+        List(selection: $selection) {
             Section {
                 StatusBanner(inventory: inventory, showEverything: showEverything)
             }
@@ -58,6 +78,7 @@ struct ItemList: View {
                 Section {
                     ForEach(group.items) { item in
                         ItemRow(item: item)
+                            .tag(item.id)
                     }
                 } header: {
                     GroupHeader(group: group)
