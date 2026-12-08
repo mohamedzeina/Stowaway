@@ -9,13 +9,16 @@ struct ContentView: View {
     @State private var confirmingEverything = false
     @State private var selection: BackgroundItem.ID?
     @State private var showingDetails = true
+    @State private var filter = InventoryFilter()
 
     var body: some View {
         Group {
             if let inventory = model.inventory {
-                ItemList(inventory: inventory, selection: $selection, showEverything: { confirmingEverything = true })
+                let shown = inventory.filtered(by: filter)
+                ItemList(inventory: shown, total: inventory.items.count, isFiltering: filter.isActive,
+                         selection: $selection, showEverything: { confirmingEverything = true })
                     .inspector(isPresented: $showingDetails) {
-                        DetailPane(inventory: inventory, selection: selection)
+                        DetailPane(inventory: shown, selection: selection)
                             .inspectorColumnWidth(min: 280, ideal: 340, max: 520)
                     }
             } else {
@@ -24,8 +27,10 @@ struct ContentView: View {
             }
         }
         .frame(minWidth: 560, minHeight: 420)
+        .searchable(text: $filter.text, placement: .toolbar, prompt: "Name, label, path or developer")
         .toolbar {
             ToolbarItemGroup {
+                FilterMenu(filter: $filter)
                 if model.isReading { ProgressView().controlSize(.small) }
                 Button {
                     showingDetails.toggle()
@@ -66,6 +71,9 @@ struct ContentView: View {
 
 struct ItemList: View {
     let inventory: Inventory
+    /// Items before filtering, for "Showing 3 of 37".
+    let total: Int
+    let isFiltering: Bool
     @Binding var selection: BackgroundItem.ID?
     let showEverything: () -> Void
 
@@ -73,6 +81,10 @@ struct ItemList: View {
         List(selection: $selection) {
             Section {
                 StatusBanner(inventory: inventory, showEverything: showEverything)
+                if isFiltering {
+                    Text("Showing \(inventory.items.count) of \(total) items.")
+                        .foregroundStyle(.secondary)
+                }
             }
             ForEach(Array(inventory.groups.enumerated()), id: \.offset) { _, group in
                 Section {
@@ -99,11 +111,36 @@ struct ItemList: View {
             }
         }
         .overlay {
-            if inventory.items.isEmpty && inventory.launchdProblems.isEmpty {
+            if isFiltering && inventory.items.isEmpty && inventory.launchdProblems.isEmpty {
+                ContentUnavailableView.search
+            } else if inventory.items.isEmpty && inventory.launchdProblems.isEmpty {
                 ContentUnavailableView("No background items", systemImage: "checkmark.circle",
                                        description: Text("Nothing on this Mac starts or runs in the background."))
             }
         }
+    }
+}
+
+/// The four filters (SW-32), in a toolbar menu.
+struct FilterMenu: View {
+    @Binding var filter: InventoryFilter
+
+    var body: some View {
+        Menu {
+            Toggle("Left Behind", isOn: $filter.leftBehindOnly)
+            Toggle("Unsigned or Ad Hoc", isOn: $filter.unsignedOnly)
+            Toggle("Switched On", isOn: $filter.switchedOnOnly)
+            Toggle("System-Wide", isOn: $filter.systemWideOnly)
+            Divider()
+            Button("Show All") {
+                filter = InventoryFilter(text: filter.text)
+            }
+            .disabled(filter.toggleCount == 0)
+        } label: {
+            Label("Filter", systemImage: filter.toggleCount > 0
+                  ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+        }
+        .help(filter.toggleCount > 0 ? "\(filter.toggleCount) filter\(filter.toggleCount == 1 ? "" : "s") on" : "Filter the list")
     }
 }
 

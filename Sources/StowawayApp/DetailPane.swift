@@ -21,9 +21,7 @@ struct DetailPane: View {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 8) {
                             OwnerIcon(owner: owner)
-                            Text(item.name)
-                                .font(.title3.weight(.semibold))
-                                .textSelection(.enabled)
+                            CodeText(text: item.name, font: .systemFont(ofSize: NSFont.systemFontSize + 3, weight: .semibold))
                         }
                         Text(item.summary)
                             .foregroundStyle(.secondary)
@@ -57,10 +55,13 @@ struct DetailSectionView: View {
                             .foregroundStyle(.secondary)
                             .gridColumnAlignment(.trailing)
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
-                            Text(row.value)
-                                .font(row.isCode ? .callout.monospaced() : .callout)
-                                .textSelection(.enabled)
-                                .fixedSize(horizontal: false, vertical: true)
+                            if row.isCode {
+                                CodeText(text: row.value)
+                            } else {
+                                Text(row.value)
+                                    .textSelection(.enabled)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                             if row.isMissing {
                                 Text("gone")
                                     .font(.caption.weight(.medium))
