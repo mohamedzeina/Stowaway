@@ -1,0 +1,20 @@
+# Stowaway: notes for Claude Code
+
+Stowaway is a macOS app that shows what runs in the background on a Mac (the items behind System Settings → General → Login Items & Extensions), explains who each one belongs to, and removes the unwanted ones safely. See `IDEA.md` for the research behind it and `BACKLOG.md` for the plan. **`BACKLOG.md` is the source of truth for what's done and what's next.** It's a sibling project of Steadio (`../Steadio`), and follows the same layout and release process.
+
+## Working agreements
+
+- **Commits:** small and meaningful, one logical step each, conventional style (`feat(core): …`, `fix: …`, `docs: …`, `build: …`), referencing the backlog item (`(SW-12)`). **No `Co-Authored-By` lines.** Tick the item in `BACKLOG.md` in the same commit. Push when a feature or milestone is done.
+- **Every commit builds** (`swift build`), and tests pass once they exist.
+- **Never change the user's background items while developing.** Reading (`sfltool dumpbtm`, the launchd folders) is fine. Switching off, moving or removing a real item, and `sfltool resetbtm` above all, only happens with the user's say-so, on an item they name. Test removal against fixtures and temporary folders.
+
+## Architecture
+
+- `Sources/StowawayCore`: all logic, no UI. `Stowaway.swift` holds the version.
+- `Sources/stowaway`: the command-line tool (`main.swift`).
+- `Sources/StowawayApp`: the SwiftUI window app.
+
+## Facts learned
+
+- `sfltool dumpbtm` runs without admin rights on macOS 27.2 and prints records grouped by user ID (`-2`, `0` and the user's own). The format is described in `BACKLOG.md` under "What the data looks like".
+- Removal of system-wide items will use an admin password prompt, not a privileged helper (SW-40).
