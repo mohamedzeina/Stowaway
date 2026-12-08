@@ -106,6 +106,8 @@ import Testing
         // Not a plist, so no plist path; the bundle is in the record's URL.
         let launcher = try item("4.com.example.lanternnotes.launcher", in: inventory)
         #expect(launcher.plistPath == nil)
+        #expect(launcher.bundlePath == "/Applications/Lantern Notes.app/Contents/Library/LoginItems/LanternLauncher.app")
+        #expect(sync.bundlePath == nil)
         #expect(launcher.kind == .loginItem)
     }
 
@@ -225,6 +227,7 @@ import Testing
         #expect(item.kind == .app)
         #expect(item.name == "Opens")
         #expect(item.ownerIdentifier == "2.com.example.opens")
+        #expect(item.bundlePath == "/Applications/Opens.app")
         #expect(inventory.groups.map { $0.owner?.appPath } == ["/Applications/Opens.app"])
     }
 }

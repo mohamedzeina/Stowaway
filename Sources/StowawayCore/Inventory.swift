@@ -32,6 +32,10 @@ public struct BackgroundItem: Sendable, Equatable, Identifiable {
     public var plistPath: String?
     /// The program it runs, as an absolute path when it can be resolved.
     public var executablePath: String?
+    /// For items that are a bundle rather than a plist (login items,
+    /// Spotlight and Quick Look plug-ins, apps that open at login): the
+    /// bundle's path, resolved against the app.
+    public var bundlePath: String?
     /// The identifier of the app or developer it belongs to.
     public var ownerIdentifier: String?
     /// Why the plist the record points to couldn't be read, if it couldn't.
@@ -39,7 +43,8 @@ public struct BackgroundItem: Sendable, Equatable, Identifiable {
 
     public init(id: String, name: String, kind: BTMItemType.Kind, isLegacy: Bool, uids: [Int] = [],
                 record: BTMRecord? = nil, job: LaunchdJob? = nil, plistPath: String? = nil,
-                executablePath: String? = nil, ownerIdentifier: String? = nil, plistProblem: String? = nil) {
+                executablePath: String? = nil, bundlePath: String? = nil, ownerIdentifier: String? = nil,
+                plistProblem: String? = nil) {
         self.id = id
         self.name = name
         self.kind = kind
@@ -49,6 +54,7 @@ public struct BackgroundItem: Sendable, Equatable, Identifiable {
         self.job = job
         self.plistPath = plistPath
         self.executablePath = executablePath
+        self.bundlePath = bundlePath
         self.ownerIdentifier = ownerIdentifier
         self.plistProblem = plistProblem
     }
@@ -161,6 +167,7 @@ extension Inventory {
                 job: job,
                 plistPath: plistPath,
                 executablePath: record.executablePath.map { resolve($0, in: appPath) } ?? job?.executable,
+                bundlePath: url.flatMap { $0.hasSuffix(".plist") ? nil : $0 },
                 ownerIdentifier: ownerID,
                 plistProblem: problem?.reason
             ))
@@ -171,7 +178,7 @@ extension Inventory {
         for (record, uids) in records where record.type?.kind == .app && record.disposition?.isEnabled == true {
             guard let id = record.identifier, let owner = owners[id] else { continue }
             items.append(BackgroundItem(id: id, name: owner.name, kind: .app, isLegacy: false, uids: uids,
-                                        record: record, ownerIdentifier: id))
+                                        record: record, bundlePath: owner.appPath, ownerIdentifier: id))
         }
         for job in matcher.remaining {
             items.append(BackgroundItem(

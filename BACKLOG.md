@@ -6,7 +6,7 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done
 
 ## Now / next / later
 
-- **Now:** M0 is done: the package builds (SW-01), has tests (SW-02), CI (SW-03) and the app bundle (SW-04), and targets macOS 14 and later (SW-05). The icon is in (SW-34). M1: the dump is parsed (SW-10); the launchd folders are read (SW-11) and merged with it (SW-12), all behind the `System` protocol (SW-13); next is `stowaway list` (SW-14). Waiting on a decision: SW-17.
+- **Now:** M0 is done: the package builds (SW-01), has tests (SW-02), CI (SW-03) and the app bundle (SW-04), and targets macOS 14 and later (SW-05). The icon is in (SW-34). M1: the dump is parsed (SW-10); the launchd folders are read (SW-11) and merged with it (SW-12), all behind the `System` protocol (SW-13). `stowaway list` works and is waiting for a comparison with System Settings (SW-14). SW-17 decided: the password only on request.
 - **Next:** M1, reading every background item, and M2, explaining each one.
 - **Later:** M3 app, M4 safe removal, M5 watching, M6 release.
 
@@ -87,10 +87,14 @@ Done when `stowaway list` shows every item System Settings shows, with its type,
 - [x] **SW-13 `System` protocol and fake.** Running `sfltool`, reading files and looking up apps sit behind a protocol, with a fake for tests.
   - *Done:* `System`, `LiveSystem` and `SystemError` in `System.swift`; `FakeSystem` (files, links and apps in memory, a scripted dump, a count of dump calls) in the test target. `LaunchdScan.scan` reads through it, and `Inventory.read(from:includingDump:)` reads and merges, running the dump only when asked, since it brings up the password dialog. A failed dump throws for now; SW-16 replaces that with the fallback. 12 tests (`SystemTests`); SW-11's temporary-folder tests now run through `LiveSystem`.
   - *Not run here:* `LiveSystem.dumpBTM()` against the real `sfltool` (it would open the password dialog). Its `run` helper is tested with `/bin/echo` and `/bin/sh`: output, exit status and message, a missing program, and 300 KB on both streams at once. First real run comes with SW-14.
-- [ ] **SW-14 `stowaway list`.** Prints items grouped by owner; `--json` for scripts. Accept: matches System Settings → Login Items & Extensions on this Mac.
+- [~] **SW-14 `stowaway list`.** Prints items grouped by owner; `--json` for scripts. Accept: matches System Settings → Login Items & Extensions on this Mac.
+  - *So far:* `stowaway list` reads the launchd folders only, with no password, and says what's missing; `stowaway list --all` also reads the dump (SW-17). Text and JSON are built by `ListReport` in `StowawayCore`: one line per item with name, kind, state (`on`, `off` in System Settings, `disabled`, `unknown` without the dump) and its plist or bundle. 7 tests (`ListReportTests`).
+  - *Run on this Mac (2026-12-09):* without `--all`, 19 jobs and the two empty Google plists; with `--all` (password typed), 37 items in 30 groups, no unreadable lines, EA's two items `off`.
+  - *Still to check:* Mohamed compares it with System Settings → Login Items & Extensions, including whether the five "opens at login" apps are the Open at Login list (SW-12), and whether System Settings shows a company once where the dump has both an app and a developer record (Docker, Cloudflare, Steam, TeamViewer, Windscribe).
 - [ ] **SW-15 Which users.** Decide what to show from the `-2`, `0` and current-user groups: probably the current user plus system-wide items, labelled as such.
 - [ ] **SW-16 When the dump fails.** If `sfltool dumpbtm` fails, or the user cancels the password dialog, fall back to the launchd folders (SW-11) and say in the app why the list may be incomplete. Tests: the fake system returning an error, empty output, a cancelled password prompt.
-- [ ] **SW-17 When to ask for the password** (decision). `sfltool dumpbtm` needs one. Options: ask on every launch; or open with the launchd-folder list straight away and offer "Show everything" that runs the dump (and its password dialog) on request. The second looks better; check what the dialog says first, since it names `sfltool`, not Stowaway.
+- [x] **SW-17 When to ask for the password** (decision). `sfltool dumpbtm` needs one. Options: ask on every launch; or open with the launchd-folder list straight away and offer "Show everything" that runs the dump (and its password dialog) on request. The second looks better; check what the dialog says first, since it names `sfltool`, not Stowaway.
+  - *Decision (2026-12-09):* **on request.** Stowaway opens with the launchd-folder list straight away (no password) and offers "Show everything", which runs the dump and its password dialog. The command line works the same way: `stowaway list` and `stowaway list --all`. Since the dialog names `sfltool`, the app should say just before it appears that the system will ask, and why (SW-35).
 
 ## M2 Explaining each item
 

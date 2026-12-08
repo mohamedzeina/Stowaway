@@ -1,0 +1,79 @@
+import Foundation
+import Testing
+@testable import StowawayCore
+
+@Suite struct ListReportTests {
+    private func fixtureReport() throws -> ListReport {
+        let job = LaunchdJob(path: "/Library/LaunchAgents/com.example.unlisted.plist", domain: .globalAgent,
+                             label: "com.example.unlisted", disabledInPlist: true)
+        let inventory = Inventory.merge(dump: BTMDump.parse(try Fixtures.text("dumpbtm-27.2.txt")),
+                                        scan: LaunchdScan(jobs: [job], problems: [LaunchdProblem(path: "/Library/LaunchAgents/x.plist", reason: "empty, so launchd ignores it")]))
+        return ListReport(inventory, includesDump: true)
+    }
+
+    private func item(_ id: String, in report: ListReport) throws -> ListReport.Item {
+        try #require(report.groups.flatMap(\.items).first { $0.id == id })
+    }
+
+    private func named(_ name: String, in report: ListReport) throws -> ListReport.Item {
+        try #require(report.groups.flatMap(\.items).first { $0.name == name })
+    }
+
+    @Test func statesFollowTheDisposition() throws {
+        let report = try fixtureReport()
+        #expect(try item("16.com.harborlabs.tunnel.daemon", in: report).state == "on")       // 0xb
+        #expect(try item("16.com.harborlabs.tunnel.helper", in: report).state == "off")      // 0x9, disallowed
+        #expect(try named("com.example.unlisted", in: report).state == "disabled")
+    }
+
+    @Test func stateIsUnknownWithOnlyThePlist() throws {
+        let job = LaunchdJob(path: "/Library/LaunchAgents/a.plist", domain: .globalAgent, label: "a")
+        let report = ListReport(Inventory.merge(dump: nil, scan: LaunchdScan(jobs: [job])), includesDump: false)
+        #expect(report.groups[0].items[0].state == "unknown")
+        #expect(report.groups[0].items[0].source == "launchd")
+    }
+
+    @Test func textGroupsByOwner() throws {
+        let text = try fixtureReport().text()
+        #expect(text.hasPrefix("11 background items.\n"))
+        #expect(text.contains("\nHarbor Labs Inc. (developer)\n"))
+        #expect(text.contains("\nLantern Notes (app)\n"))
+        #expect(text.contains("\nNo known owner\n"))
+        let tunnel = try #require(text.split(separator: "\n").first { $0.contains("Harbor Tunnel") })
+        #expect(tunnel.contains("legacy daemon"))
+        #expect(tunnel.hasSuffix("/Library/LaunchDaemons/com.harborlabs.tunnel.daemon.plist"))
+        #expect(text.contains("/Library/LaunchAgents/x.plist: empty, so launchd ignores it"))
+        let importer = try #require(text.split(separator: "\n").first { $0.contains("LanternImporter") })
+        #expect(importer.hasSuffix("/Applications/Lantern Notes.app/Contents/Library/Spotlight/LanternImporter.mdimporter"))
+        #expect(!text.split(separator: "\n").contains { $0.hasSuffix(" ") })
+    }
+
+    @Test func textSaysWhatsMissingWithoutTheDump() {
+        let text = ListReport(Inventory(), includesDump: false).text()
+        #expect(text.hasPrefix("0 background items in the launchd folders."))
+        #expect(text.contains("stowaway list --all"))
+    }
+
+    @Test func appsThatOpenAtLoginSaySo() {
+        let app = BTMRecord(name: "Opens", type: BTMItemType(name: "app", rawValue: 0x2),
+                            disposition: BTMDisposition(names: [], rawValue: 0xb), identifier: "2.com.example.opens")
+        let inventory = Inventory.merge(dump: BTMDump(groups: [BTMUserGroup(uid: 501, uuid: "", records: [app])]), scan: LaunchdScan())
+        #expect(ListReport(inventory, includesDump: true).text().contains("Opens  opens at login  on"))
+    }
+
+    @Test func jsonRoundTrips() throws {
+        let report = try fixtureReport()
+        let json = try report.json()
+        #expect(json.contains("\"includesDump\" : true"))
+        #expect(json.contains("/Library/LaunchDaemons/"))   // slashes not escaped
+        let decoded = try JSONDecoder().decode(ListReport.self, from: Data(json.utf8))
+        #expect(decoded == report)
+        #expect(decoded.itemCount == 11)
+    }
+
+    @Test func mentionsUnreadableDumpLines() {
+        var inventory = Inventory()
+        inventory.dumpWarnings = ["line 1: not a field: x", "line 2: not a field: y"]
+        #expect(ListReport(inventory, includesDump: true).text().contains("2 lines of the BTM dump couldn't be read"))
+    }
+}
