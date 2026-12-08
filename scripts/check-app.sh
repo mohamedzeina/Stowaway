@@ -29,6 +29,12 @@ version="$(sed -n 's/.*static let version = "\(.*\)".*/\1/p' Sources/StowawayCor
 [ "$(read_key CFBundleExecutable)" = "Stowaway" ] && pass "CFBundleExecutable matches" \
     || fail "CFBundleExecutable is '$(read_key CFBundleExecutable)'"
 
+# The icon (SW-34): the flat one for macOS 14 and 15, the layered one for 26+.
+[ "$(read_key CFBundleIconFile)" = "Stowaway" ] && [ -s "$app/Contents/Resources/Stowaway.icns" ] \
+    && pass "flat icon (Stowaway.icns)" || fail "Stowaway.icns or CFBundleIconFile is missing"
+[ "$(read_key CFBundleIconName)" = "Stowaway" ] && [ -s "$app/Contents/Resources/Assets.car" ] \
+    && pass "layered icon (Assets.car)" || fail "Assets.car or CFBundleIconName is missing"
+
 codesign --verify --strict "$app" 2>/dev/null && pass "signature verifies" || fail "codesign --verify failed"
 
 minimum="$(read_key LSMinimumSystemVersion)"

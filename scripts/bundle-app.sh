@@ -32,6 +32,19 @@ cp "$bin/StowawayApp" "$exe"
 # look. Stamp in the SDK we really built with (a fact learned in Steadio).
 sdk="$(xcrun --show-sdk-version)"
 vtool -set-build-version macos "$minimum" "$sdk" -replace -output "$exe" "$exe"
+cp Design/Stowaway.icns "$app/Contents/Resources/Stowaway.icns"
+# The layered icon (macOS 26 and later draw it with Liquid Glass). actool
+# also writes a Stowaway.icns, replacing the flat one copied above. It
+# resolves relative paths oddly and exits 0 on errors (learned in Steadio),
+# hence absolute paths and the check for Assets.car.
+root="$(pwd)"
+mkdir -p build
+xcrun actool "$root/Design/Stowaway.icon" --compile "$root/$app/Contents/Resources" \
+    --platform macosx --minimum-deployment-target "$minimum" --app-icon Stowaway \
+    --output-partial-info-plist "$root/build/icon-partial.plist" >build/actool.log 2>&1 || true
+if [ ! -f "$app/Contents/Resources/Assets.car" ]; then
+    echo "note: couldn't compile Design/Stowaway.icon (see build/actool.log); using the flat icon"
+fi
 sed "s/__VERSION__/$version/g" scripts/Info.plist > "$app/Contents/Info.plist"
 codesign --force --sign - "$app"
 

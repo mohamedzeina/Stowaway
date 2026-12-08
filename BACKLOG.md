@@ -106,7 +106,9 @@ Done when the app can replace the Login Items & Extensions pane for understandin
 - [ ] **SW-31 Detail pane.** Everything known about the selected item: files, signer, plist keys, last used, raw BTM record.
 - [ ] **SW-32 Search and filters.** Orphans only, unsigned only, enabled only, system-wide only.
 - [ ] **SW-33 Actions that don't change anything.** Reveal in Finder, copy path, open the System Settings pane.
-- [ ] **SW-34 Logo and app icon.** A stowaway peeking out of a crate. Same process as Steadio's icon.
+- [x] **SW-34 Logo and app icon.** A ship's porthole with a pair of eyes peering out of the dark glass: a stowaway, about to be found. Same process as Steadio's icon: `Design/make-icon.py` writes the flat `icon.svg` (for `Stowaway.icns`, macOS 14 and 15) and the layered Icon Composer `Stowaway.icon` (Liquid Glass on 26 and later, the glass layer translucent); `Design/render-icons.sh` renders the sizes, the `.icns`, `logo-256.png` and `preview.png` (all six appearances, via `ictool`); `scripts/bundle-app.sh` compiles the layers into `Assets.car`.
+  - *Why the porthole:* three sketches were compared at 256 and 32 px against Apple's App Icons guidance (one idea, few filled shapes, no thin lines, no baked effects, works in every appearance). A crate with eyes under its lid was charming but read as "a box" at 32 px; a lantern beam finding eyes was busy and dark like Steadio's. The porthole has the boldest silhouette, keeps its eyes readable small, and its brass is a sibling to Steadio's amber. Eyes enlarged ~15% after checking 16 to 64 px.
+  - *Tests:* `scripts/check-app.sh` now fails without `Stowaway.icns` or `Assets.car` (checked by removing `Assets.car`). Checked by hand: `NSWorkspace` draws the bundled app's layered icon (this Mac uses the dark icon style).
 - [ ] **SW-35 First run.** One screen saying what Stowaway reads, that it never changes anything without asking, and how removal can be undone.
 - [ ] **SW-36 Accessibility.** VoiceOver labels, full keyboard use.
 

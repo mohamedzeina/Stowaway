@@ -10,6 +10,11 @@
     <string>io.github.mohamedzeina.stowaway</string>
     <key>CFBundleExecutable</key>
     <string>Stowaway</string>
+    <key>CFBundleIconFile</key>
+    <string>Stowaway</string>
+    <!-- The layered icon in Assets.car, used by macOS 26 and later. -->
+    <key>CFBundleIconName</key>
+    <string>Stowaway</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
