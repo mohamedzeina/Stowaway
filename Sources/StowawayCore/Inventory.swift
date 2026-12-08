@@ -51,6 +51,9 @@ public struct BackgroundItem: Sendable, Equatable, Identifiable {
     /// Whether it's running now (SW-24); `nil` when it can't be known or
     /// doesn't apply (plug-ins).
     public var runState: RunState?
+    /// launchd's own override for its label: `false` after `launchctl
+    /// disable` (SW-41), `true` after `enable`, `nil` when there's none.
+    public var launchdOverride: Bool?
     /// Its entry in the list of known items, if it has one (SW-25).
     public var known: KnownMatch?
 

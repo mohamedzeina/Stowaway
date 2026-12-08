@@ -25,4 +25,15 @@ final class AppModel {
         // don't ask again on the next reload.
         if result.dumpProblem != nil { wantsEverything = false }
     }
+
+    /// Switch an item off or on (SW-41), then read the list again so it
+    /// shows what launchd now says. Runs off the main thread: a daemon waits
+    /// for the administrator password prompt.
+    func perform(_ plan: SwitchPlan) async -> SwitchOutcome {
+        isReading = true
+        let outcome = await Task.detached(priority: .userInitiated) { plan.perform(on: LiveSystem()) }.value
+        isReading = false
+        await read()
+        return outcome
+    }
 }

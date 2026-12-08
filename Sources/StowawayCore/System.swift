@@ -3,7 +3,7 @@ import Foundation
 
 /// Everything Stowaway asks of the Mac it runs on (SW-13). The logic only
 /// talks to this, so tests can hand it a `FakeSystem` instead of a real Mac.
-/// Reading only, for now; removal (M4) will add to it.
+/// Reading, and from M4 the changes the user asks for.
 public protocol System: Sendable {
     /// The user's home folder, for `~/Library/LaunchAgents`.
     var homeDirectory: String { get }
@@ -37,6 +37,14 @@ public protocol System: Sendable {
     /// What `launchctl print <name>` prints for a launchd domain (`system`,
     /// `gui/501`); `nil` if it can't be read (SW-24).
     func launchdDomain(_ name: String) -> String?
+
+    // MARK: Changing things (M4). Only called when the user asked.
+
+    /// Run `launchctl` as the user, returning what it printed (SW-41).
+    func launchctl(_ arguments: [String]) throws -> String
+    /// Run an `sh` script as root, after macOS's administrator password
+    /// prompt (SW-40). Throws if it's cancelled or the script fails.
+    func runAsAdministrator(_ script: String) throws
 }
 
 public enum SystemError: Error, Equatable, CustomStringConvertible {
@@ -84,6 +92,15 @@ public struct LiveSystem: System {
 
     public func launchdDomain(_ name: String) -> String? {
         try? Self.run("/bin/launchctl", ["print", name])
+    }
+
+    public func launchctl(_ arguments: [String]) throws -> String {
+        try Self.run("/bin/launchctl", arguments)
+    }
+
+    public func runAsAdministrator(_ script: String) throws {
+        let escaped = script.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+        _ = try Self.run("/usr/bin/osascript", ["-e", "do shell script \"\(escaped)\" with administrator privileges"])
     }
 
     public func applicationPath(forBundleIdentifier bundleIdentifier: String) -> String? {

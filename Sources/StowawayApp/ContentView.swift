@@ -11,6 +11,13 @@ struct ContentView: View {
     @State private var showingDetails = true
     @State private var filter = InventoryFilter()
     @AppStorage("welcomeSeenVersion") private var welcomeSeenVersion = 0
+    /// The switch waiting for confirmation, and how the last one went (SW-41).
+    @State private var pendingSwitch: (item: BackgroundItem, plan: SwitchPlan)?
+    @State private var switchProblem: String?
+
+    private func requestSwitch(_ item: BackgroundItem) {
+        if case let .success(plan) = item.switchPlan() { pendingSwitch = (item, plan) }
+    }
 
     private var selectedItem: BackgroundItem? {
         model.inventory?.items.first { $0.id == selection }
@@ -21,9 +28,10 @@ struct ContentView: View {
             if let inventory = model.inventory {
                 let shown = inventory.filtered(by: filter)
                 ItemList(inventory: shown, total: inventory.items.count, isFiltering: filter.isActive,
-                         selection: $selection, showEverything: { confirmingEverything = true })
+                         selection: $selection, showEverything: { confirmingEverything = true },
+                         requestSwitch: requestSwitch)
                     .inspector(isPresented: $showingDetails) {
-                        DetailPane(inventory: shown, selection: selection)
+                        DetailPane(inventory: shown, selection: selection, requestSwitch: requestSwitch)
                             .inspectorColumnWidth(min: 280, ideal: 340, max: 520)
                     }
             } else {
@@ -64,6 +72,26 @@ struct ContentView: View {
                 Stowaway only reads; it doesn't change anything.
                 """)
         }
+        .confirmationDialog(pendingSwitch.map { "\($0.plan.direction == .off ? "Switch off" : "Switch on") “\($0.item.title)”?" } ?? "",
+                            isPresented: Binding(get: { pendingSwitch != nil }, set: { if !$0 { pendingSwitch = nil } }),
+                            presenting: pendingSwitch) { pending in
+            Button(pending.plan.direction == .off ? "Switch Off" : "Switch On") {
+                Task {
+                    switch await model.perform(pending.plan) {
+                    case .done, .cancelled: break
+                    case let .failed(message): switchProblem = message
+                    }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { pending in
+            Text(pending.plan.explanation)
+        }
+        .alert("It couldn't be switched", isPresented: Binding(get: { switchProblem != nil }, set: { if !$0 { switchProblem = nil } })) {
+            Button("OK") {}
+        } message: {
+            Text("Nothing else was changed. launchctl said: \(switchProblem ?? "")")
+        }
         .focusedSceneValue(\.selectedItem, selectedItem)
         .sheet(isPresented: Binding(get: { Welcome.shouldShow(seenVersion: welcomeSeenVersion) },
                                     set: { if !$0 { welcomeSeenVersion = Welcome.version } })) {
@@ -86,6 +114,7 @@ struct ItemList: View {
     let isFiltering: Bool
     @Binding var selection: BackgroundItem.ID?
     let showEverything: () -> Void
+    let requestSwitch: (BackgroundItem) -> Void
 
     var body: some View {
         List(selection: $selection) {
@@ -101,7 +130,7 @@ struct ItemList: View {
                     ForEach(group.items) { item in
                         ItemRow(item: item)
                             .tag(item.id)
-                            .contextMenu { ItemActionMenu(item: item) }
+                            .contextMenu { ItemActionMenu(item: item, requestSwitch: requestSwitch) }
                     }
                 } header: {
                     GroupHeader(group: group)
@@ -300,7 +329,7 @@ struct SwitchLabel: View {
             EmptyView()
         case .off:
             Text("Off").foregroundStyle(.orange)
-                .help("Switched off in System Settings")
+                .help("Switched off: it won't start until it's switched on")
         case .disabled:
             Text("Disabled").foregroundStyle(.secondary)
         }

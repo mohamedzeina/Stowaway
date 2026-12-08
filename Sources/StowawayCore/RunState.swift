@@ -110,6 +110,7 @@ extension Inventory {
                     let running = domain.services.first { $0.key.hasPrefix("application.\(bundleID).") && $0.value.pid != nil }
                     inventory.groups[g].items[i].runState = running.map { .running(pid: $0.value.pid!) } ?? .notRunning(lastExitStatus: nil)
                 } else if let label = item.launchdLabel {
+                    inventory.groups[g].items[i].launchdOverride = domain.overrides[label]
                     let service = domain.services[label]
                     inventory.groups[g].items[i].runState = switch service {
                     case let service?: service.pid.map { .running(pid: $0) } ?? .notRunning(lastExitStatus: service.lastExitStatus)

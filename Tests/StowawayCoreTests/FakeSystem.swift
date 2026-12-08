@@ -17,6 +17,10 @@ final class FakeSystem: System, @unchecked Sendable {
     private var domains: [String: String] = [:]
     private var dump: Result<String, SystemError> = .failure(.couldNotRun("sfltool dumpbtm", reason: "no dump in this test"))
     private var dumpCalls = 0
+    private var launchctlCalls: [[String]] = []
+    private var launchctlFailures: [String: String] = [:]
+    private var adminScripts: [String] = []
+    private var adminResult: Result<Void, SystemError> = .success(())
 
     init(home: String = "/Users/me", userID: Int = 501) {
         homeDirectory = home
@@ -61,6 +65,12 @@ final class FakeSystem: System, @unchecked Sendable {
     func setLaunchdDomain(_ name: String, _ text: String) { locked { domains[name] = text } }
 
     var dumpCallCount: Int { locked { dumpCalls } }
+
+    /// Make `launchctl <verb> …` fail with this message.
+    func failLaunchctl(_ verb: String, with message: String) { locked { launchctlFailures[verb] = message } }
+    func setAdminResult(_ result: Result<Void, SystemError>) { locked { adminResult = result } }
+    var launchctlCommands: [[String]] { locked { launchctlCalls } }
+    var adminScriptsRun: [String] { locked { adminScripts } }
 
     // MARK: System
 
@@ -114,6 +124,23 @@ final class FakeSystem: System, @unchecked Sendable {
 
     func launchdDomain(_ name: String) -> String? {
         locked { domains[name] }
+    }
+
+    func launchctl(_ arguments: [String]) throws -> String {
+        try locked {
+            launchctlCalls.append(arguments)
+            if let verb = arguments.first, let message = launchctlFailures[verb] {
+                throw SystemError.failed("/bin/launchctl " + arguments.joined(separator: " "), status: 5, message: message)
+            }
+            return ""
+        }
+    }
+
+    func runAsAdministrator(_ script: String) throws {
+        try locked {
+            adminScripts.append(script)
+            try adminResult.get()
+        }
     }
 
     // MARK: Helpers (call with the lock held)

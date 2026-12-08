@@ -6,6 +6,7 @@ import SwiftUI
 struct DetailPane: View {
     let inventory: Inventory
     let selection: BackgroundItem.ID?
+    let requestSwitch: (BackgroundItem) -> Void
     @AppStorage("showingTechnicalDetails") private var showingTechnical = false
 
     /// Sections for people who want to see how it's set up, folded away.
@@ -37,7 +38,7 @@ struct DetailPane: View {
                         Text(item.summary)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
-                        ItemActionBar(item: item)
+                        ItemActionBar(item: item, requestSwitch: requestSwitch)
                             .padding(.top, 4)
                     }
                     let sections = item.details(owner: owner)

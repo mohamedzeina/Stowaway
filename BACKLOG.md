@@ -167,7 +167,17 @@ Done when the user can remove an unwanted item and get it back if something brea
   - *Checked by hand:* `preview.png` shows all six appearances; `check-app.sh` passes.
 - [x] **SW-40 How to get admin rights** (decision). An admin password prompt for each removal (free, works with ad-hoc signing) or a privileged helper (needs the paid Developer Program).
   - *Decision (2026-12-08):* the free password prompt, matching Steadio's free, ad-hoc signed releases. Only system-wide removals (SW-43) ask for it; user-level changes never do. Reading the full list needs a password too, but through `sfltool`'s own dialog (SW-17).
-- [ ] **SW-41 Switch an item off** without removing anything: `launchctl bootout` and `disable`, the same effect as the System Settings toggle. Fully reversible.
+- [~] **SW-41 Switch an item off** without removing anything: `launchctl bootout` and `disable`, the same effect as the System Settings toggle. Fully reversible.
+  - *So far:* `SwitchPlan` (`StowawayCore/Switching.swift`).
+    - **Off:** `bootout <domain>/<label>`, skipped when the job isn't loaded, then `disable`.
+    - **On:** `enable`, then `bootstrap <domain> <plist>` when it isn't loaded.
+    - **Domains:** agents use `gui/<uid>` as the user; daemons use `system`, all in one `sh` script behind one administrator prompt via `osascript … with administrator privileges` (SW-40). A cancelled prompt changes nothing.
+    - **Tolerated:** "No such process" from a bootout, and "already loaded" from a bootstrap. Any other failure stops and reports launchctl's message.
+    - **Refused:** Apple's items (by label or signature), items with no launchd plist of their own (SW-45), and switching on an item whose plist is gone.
+    - **Shown:** launchd's disabled override now shows as Off, so a switched-off item reads as off after a reload.
+    - **Window:** a Switch Off… / Switch On… button in the detail pane and the context menu, with a confirmation that says what will happen. Copy and Settings moved into a "…" menu.
+    - 13 tests (`SwitchingTests`), all against `FakeSystem`. One runs the administrator script through a real `sh` with a stand-in for launchctl. Nothing was switched on this Mac.
+  - *Still to check:* Mohamed switches one item of his choice off and on again: one agent, and one daemon (the password prompt). Whether System Settings' own switch follows launchctl's isn't known yet; that's checked at the same time.
 - [ ] **SW-42 Remove a user item.** Stop it, then move its plist to Stowaway's own "Removed" folder (never delete).
 - [ ] **SW-43 Remove a system-wide item** with the admin prompt from SW-40.
 - [ ] **SW-44 Guard rails.** Refuse Apple's items and anything SIP protects; warn for items whose owner app is still installed; say what will stop working before confirming.

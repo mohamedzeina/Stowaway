@@ -42,7 +42,7 @@ public enum ItemBadge: Sendable, Equatable, CaseIterable {
 public enum SwitchState: Sendable, Equatable {
     /// Allowed and enabled.
     case on
-    /// Switched off in System Settings ("disallowed").
+    /// Switched off: in System Settings ("disallowed"), or with `launchctl disable` (SW-41).
     case off
     /// Allowed, but not enabled: registered without being started.
     case disabled
@@ -75,6 +75,8 @@ extension BackgroundItem {
     }
 
     public var switchState: SwitchState {
+        // Switched off with launchctl (SW-41): launchd won't load it.
+        if launchdOverride == false { return .off }
         if let disposition {
             return !disposition.isAllowed ? .off : disposition.isEnabled ? .on : .disabled
         }
