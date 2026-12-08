@@ -1,0 +1,132 @@
+# Stowaway backlog
+
+The plan for building Stowaway, from reading the first background item to a public release. Each milestone ends with something usable. Items have IDs (`SW-12`) so commits and issues can refer to them.
+
+Status: `[ ]` to do · `[~]` in progress · `[x]` done
+
+## Now / next / later
+
+- **Now:** M0 foundation.
+- **Next:** M1, reading every background item, and M2, explaining each one.
+- **Later:** M3 app, M4 safe removal, M5 watching, M6 release.
+
+## Scope
+
+**In scope:** showing everything that starts or runs in the background on a Mac (the items behind System Settings → General → Login Items & Extensions), explaining who each one belongs to and what it does, and removing the ones the user doesn't want, safely and reversibly.
+
+**Out of scope:**
+- A general "cleaner" (caches, leftover app files, disk space). That's CleanMyMac's territory, and it's what power users distrust.
+- Malware detection. Stowaway shows signer and origin facts; it doesn't judge files as malicious. Link to tools like KnockKnock for that.
+- Editing launchd jobs (schedules, keys, environment). That's Lingon and LaunchControl.
+- Apple's own items. They're shown for completeness, read-only.
+- iPhone or iPad versions.
+
+## Architecture
+
+```
+StowawayApp (SwiftUI window app)      stowaway (command-line tool)
+            \                            /
+             StowawayCore (Swift package)
+             ├── Models: BackgroundItem, ItemKind, Disposition, Owner, Signature
+             ├── Parsers: BTM dump, launchd plists           (pure, fully tested)
+             ├── Inventory: items + files + apps → explained list (pure, fully tested)
+             ├── Removal plan: item → steps, with undo        (pure, fully tested)
+             └── System protocol
+                   ├── LiveSystem: sfltool, the file system, LaunchServices, code signing
+                   └── FakeSystem: for tests
+```
+
+The same idea as Steadio: the logic never runs commands or touches files itself. It takes "this is the BTM dump, these plist files exist, these apps are installed" and returns "these are the items, who owns them, and what removing one would take". That keeps it testable with fixtures instead of a real Mac.
+
+## What the data looks like
+
+Checked on macOS 27.2 (2026-12-08): `sfltool dumpbtm` runs **without admin rights** and lists about 80 records in groups per user ID (`-2`, `0` and `501` on this Mac). Each record has a UUID, name, developer name, Team ID (when signed), type, flags, disposition, identifier, URL (an app, a plist, or a path inside an app bundle), executable path, generation, last use, bundle identifier and parent identifier.
+
+- **Types seen:** app, developer, login item, agent, legacy agent, legacy daemon, Spotlight importer, Quick Look, background app refresh.
+- **Dispositions seen:** combinations of enabled/disabled, allowed/disallowed and notified/not notified, e.g. `[enabled, allowed, notified] (0xb)`. "Allowed" is the toggle in System Settings.
+- **Hierarchy:** items point to a parent (`Parent Identifier`) that's an app or a developer, which is how System Settings groups them.
+- **Legacy items** (`legacy agent`, `legacy daemon`) are plist files in `~/Library/LaunchAgents`, `/Library/LaunchAgents` and `/Library/LaunchDaemons`. Modern ones (`agent`, `login item`) live inside the app bundle and are registered through `SMAppService`.
+
+## Known risks
+
+These shape the plan. Each has an item below.
+
+- **The BTM dump is undocumented.** `sfltool dumpbtm` output is meant for people, not programs, and Apple can change it in any release. Parse it defensively, keep real dumps as test fixtures, and fall back to scanning the launchd folders when parsing fails (SW-10, SW-11).
+- **Older macOS may need admin rights to read it.** It works without on macOS 27.2. Check macOS 14 and 15 before choosing the minimum version (SW-05).
+- **Removing the wrong thing breaks apps.** Deleting a helper can stop VPNs, backup tools or drivers from working. Removal must always be reversible (move, never delete), explain what will stop working, and refuse Apple's items (SW-44).
+- **System-wide items need admin rights to remove.** Files in `/Library` belong to root. A privileged helper (`SMAppService` daemon) needs a signed app, which means the paid Apple Developer Program. The free path is an admin password prompt for each removal (SW-40).
+- **Some items can't be removed on their own.** Modern agents and login items live inside their app. Stowaway can only switch them off (the same toggle as System Settings) or point at the app (SW-45).
+- **Stale records.** After an app is deleted, its BTM records often stay. The only tool Apple provides, `sfltool resetbtm`, wipes every third-party record at once. How to clear a single record needs a spike (SW-46).
+- **No App Store.** Running `sfltool`, reading `/Library` and removing files rule out the sandbox. Distribute directly, like Steadio.
+
+## M0 Foundation
+
+- [ ] **SW-01 Package layout.** `Package.swift` with the `StowawayCore` library, the `stowaway` executable and the `StowawayApp` target; `swift build` works.
+- [ ] **SW-02 Tests.** Swift Testing target with a fixture folder. First fixture: a real `sfltool dumpbtm` dump, with personal paths and names replaced.
+- [ ] **SW-03 CI.** GitHub Actions on a macOS runner: build and test on every push and pull request.
+- [ ] **SW-04 App target.** A regular window app (Dock icon, one main window), since this is an inspector you open, not a menu bar tool. `scripts/bundle-app.sh` builds `build/Stowaway.app`, as in Steadio.
+- [ ] **SW-05 Minimum macOS.** Background Task Management arrived in macOS 13. Pick 13 or 14 after checking whether `sfltool dumpbtm` needs admin rights there.
+
+## M1 Reading background items
+
+Done when `stowaway list` shows every item System Settings shows, with its type, state and file.
+
+- [ ] **SW-10 Parse the BTM dump.** Records grouped by user, every field above, unknown fields kept rather than dropped. Accept: parsing the fixture gives the same count as `grep -c '^ #'`, and an unrecognized line never fails the whole parse.
+- [ ] **SW-11 Scan the launchd folders.** Read every plist in `~/Library/LaunchAgents`, `/Library/LaunchAgents` and `/Library/LaunchDaemons`: label, program or arguments, `RunAtLoad`, `KeepAlive`, `StartInterval`. Also finds items the BTM dump misses.
+- [ ] **SW-12 Merge them.** One `BackgroundItem` per real thing: a BTM record matched to its plist and executable, grouped under its parent app or developer the way System Settings groups them.
+- [ ] **SW-13 `System` protocol and fake.** Running `sfltool`, reading files and looking up apps sit behind a protocol, with a fake for tests.
+- [ ] **SW-14 `stowaway list`.** Prints items grouped by owner; `--json` for scripts. Accept: matches System Settings → Login Items & Extensions on this Mac.
+- [ ] **SW-15 Which users.** Decide what to show from the `-2`, `0` and current-user groups: probably the current user plus system-wide items, labelled as such.
+
+## M2 Explaining each item
+
+Done when every item answers "whose is this, is it still needed, and what does it do?" in plain words.
+
+- [ ] **SW-20 Owner.** Resolve the owning app from the bundle and parent identifiers through LaunchServices; show its name and icon. For legacy items with no parent, guess from the label (`us.zoom.*` → Zoom) and the executable's location.
+- [ ] **SW-21 Signer.** Read the code signature of the executable (`SecStaticCode`): developer name, Team ID, Apple-signed, Developer ID, ad-hoc or unsigned. This replaces "item from unidentified developer" with something useful.
+- [ ] **SW-22 Orphans.** Flag items whose app was deleted or whose executable no longer exists. These are the main thing people want to clean up.
+- [ ] **SW-23 Plain-language kind.** "Starts when you log in", "Runs all the time, for every user, with admin rights" (daemon), "Checks for updates on a schedule", "Spotlight plug-in", derived from the type and plist keys.
+- [ ] **SW-24 Last used** and whether it's running now (`launchctl print`).
+- [ ] **SW-25 Known items.** A small, curated list of common items (Google Updater, Zoom updater, Adobe, Microsoft AutoUpdate) with one line on what each does and whether it's safe to remove. Sourced and dated, kept in a JSON file.
+
+## M3 The app
+
+Done when the app can replace the Login Items & Extensions pane for understanding what's on your Mac.
+
+- [ ] **SW-30 Main window.** Items grouped by owner, with icon, name, kind, state and badges (orphan, unsigned, runs as admin).
+- [ ] **SW-31 Detail pane.** Everything known about the selected item: files, signer, plist keys, last used, raw BTM record.
+- [ ] **SW-32 Search and filters.** Orphans only, unsigned only, enabled only, system-wide only.
+- [ ] **SW-33 Actions that don't change anything.** Reveal in Finder, copy path, open the System Settings pane.
+- [ ] **SW-34 Logo and app icon.** A stowaway peeking out of a crate. Same process as Steadio's icon.
+- [ ] **SW-35 First run.** One screen saying what Stowaway reads, that it never changes anything without asking, and how removal can be undone.
+- [ ] **SW-36 Accessibility.** VoiceOver labels, full keyboard use.
+
+## M4 Safe removal
+
+Done when the user can remove an unwanted item and get it back if something breaks.
+
+- [ ] **SW-40 How to get admin rights** (decision). An admin password prompt for each removal (free, works with ad-hoc signing) or a privileged helper (needs the paid Developer Program). Spike both before building.
+- [ ] **SW-41 Switch an item off** without removing anything: `launchctl bootout` and `disable`, the same effect as the System Settings toggle. Fully reversible.
+- [ ] **SW-42 Remove a user item.** Stop it, then move its plist to Stowaway's own "Removed" folder (never delete).
+- [ ] **SW-43 Remove a system-wide item** with the admin prompt from SW-40.
+- [ ] **SW-44 Guard rails.** Refuse Apple's items and anything SIP protects; warn for items whose owner app is still installed; say what will stop working before confirming.
+- [ ] **SW-45 Items inside apps.** For `SMAppService` agents and login items, offer the switch-off from SW-41 and explain that removing them means removing the app.
+- [ ] **SW-46 Stale records spike.** Find out whether a single orphaned BTM record can be cleared without `sfltool resetbtm`. If not, explain the reset clearly and let the user choose it.
+- [ ] **SW-47 Undo.** A "Removed" list with restore: move the plist back and `launchctl bootstrap` it.
+- [ ] **SW-48 Activity log.** What Stowaway changed and when.
+
+## M5 Watching (stretch)
+
+- [ ] **SW-50 Notice new items.** Watch the launchd folders (FSEvents) and the BTM records, and notify with who added what. macOS's own "Background Items Added" notice doesn't say.
+- [ ] **SW-51 Menu bar extra** for the watcher, off by default.
+- [ ] **SW-52 Shortcuts and Spotlight actions** (App Intents): "Show orphaned background items". Needs the Xcode project question from Steadio's S-65 answered first.
+
+## M6 Release
+
+- [ ] **SW-60 README:** screenshot, install steps, privacy (what it reads, that it sends nothing), how it compares with Lingon, LaunchControl, CleanMyMac and KnockKnock.
+- [ ] **SW-61 License.** MIT, like Steadio.
+- [ ] **SW-62 DMG and GitHub Releases.** Same scripts as Steadio: universal, ad-hoc signed.
+- [ ] **SW-63 Auto-updates** with Sparkle.
+- [ ] **SW-64 Homebrew cask** in the repo's own tap.
+- [ ] **SW-65 Website** on GitHub Pages.
+- [ ] **SW-66 Launch:** reply in the Apple Community threads that asked for this (see `IDEA.md`), r/macapps and Show HN.
