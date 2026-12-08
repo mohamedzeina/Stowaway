@@ -39,6 +39,7 @@ import Testing
         #expect(text.contains("\nHarbor Labs Inc. (developer)\n"))
         #expect(text.contains("\nLantern Notes (app)\n"))
         #expect(text.contains("\nNo known owner\n"))
+        #expect(text.contains("\nbackupd (unidentified developer)\n"))
         let tunnel = try #require(text.split(separator: "\n").first { $0.contains("Harbor Tunnel") })
         #expect(tunnel.contains("legacy daemon"))
         #expect(tunnel.hasSuffix("/Library/LaunchDaemons/com.harborlabs.tunnel.daemon.plist"))

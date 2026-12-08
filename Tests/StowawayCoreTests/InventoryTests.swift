@@ -37,22 +37,30 @@ import Testing
     @Test func groupsByOwnerLikeSystemSettings() throws {
         let inventory = Inventory.merge(dump: try fixtureDump(), scan: LaunchdScan(jobs: fixtureJobs))
         let summary = inventory.groups.map { ($0.owner?.name ?? "-", $0.items.map(\.name)) }
-        #expect(summary.map(\.0) == ["com.apple.weather", "Harbor Labs Inc.", "Lantern Notes", "OldMeet Inc.", "Unknown Developer", "-"])
-        #expect(summary[1].1 == ["Harbor Tunnel", "harbor-helper"])
-        #expect(summary[2].1 == ["Lantern Preview.appex", "Lantern Sync", "LanternImporter.mdimporter", "LanternLauncher"])
-        #expect(summary[4].1 == ["backupd", "cachewarmer"])
-        #expect(summary[5].1 == ["com.example.unlisted"])
+        // Items of the unidentified developer are entries of their own, as in System Settings.
+        #expect(summary.map(\.0) == ["backupd", "cachewarmer", "com.apple.weather", "Harbor Labs Inc.", "Lantern Notes", "OldMeet Inc.", "-"])
+        #expect(summary[0].1 == ["backupd"])
+        #expect(summary[1].1 == ["cachewarmer"])
+        #expect(summary[3].1 == ["Harbor Tunnel", "harbor-helper"])
+        #expect(summary[4].1 == ["Lantern Preview.appex", "Lantern Sync", "LanternImporter.mdimporter", "LanternLauncher"])
+        #expect(summary[6].1 == ["com.example.unlisted"])
+        #expect(inventory.groups[0].owner?.kind == .unidentifiedDeveloper)
+        #expect(inventory.groups[0].owner?.identifier == "Unknown Developer")
     }
 
     @Test func describesOwners() throws {
         let inventory = Inventory.merge(dump: try fixtureDump(), scan: LaunchdScan())
-        let owners = Dictionary(uniqueKeysWithValues: inventory.groups.compactMap(\.owner).map { ($0.identifier, $0) })
+        let owners = Dictionary(inventory.groups.compactMap(\.owner).map { ($0.identifier, $0) }, uniquingKeysWith: { a, _ in a })
 
         let lantern = try #require(owners["2.com.example.lanternnotes"])
         #expect(lantern.kind == .app)
         #expect(lantern.appPath == "/Applications/Lantern Notes.app")
         #expect(lantern.bundleIdentifier == "com.example.lanternnotes")
         #expect(lantern.teamIdentifier == "LANTERN123")
+
+        // No developer name: unsigned software.
+        let unknown = try #require(inventory.groups.compactMap(\.owner).first { $0.identifier == "Unknown Developer" })
+        #expect(unknown.kind == .unidentifiedDeveloper)
 
         let harbor = try #require(owners["Harbor Labs Inc."])
         #expect(harbor.kind == .developer)
@@ -193,7 +201,8 @@ import Testing
     }
 
     @Test func findsTheParentFromTheEmbeddedList() {
-        let developer = record("Acme", name: "Acme", type: "developer", 0x20, embedded: ["16.com.acme.d"])
+        var developer = record("Acme", name: "Acme", type: "developer", 0x20, embedded: ["16.com.acme.d"])
+        developer.developerName = "Acme"
         let daemon = record("16.com.acme.d", type: "legacy daemon", 0x10010)
         let dump = BTMDump(groups: [BTMUserGroup(uid: -2, uuid: "", records: [developer, daemon])])
         let inventory = Inventory.merge(dump: dump, scan: LaunchdScan())
@@ -272,6 +281,8 @@ import Testing
         #expect(Set(inventory.items.map(\.id)).count == inventory.items.count)
         let sources = Dictionary(grouping: inventory.items, by: \.source).mapValues(\.count)
         print("\(inventory.items.count) items in \(inventory.groups.count) groups; sources \(sources)")
+        // In System Settings' order, to compare with Login Items & Extensions.
+        print("groups: " + inventory.groups.map { $0.owner?.name ?? "(no known owner)" }.joined(separator: " · "))
         for item in inventory.items where item.source == .launchdOnly {
             print("not in the dump: \(item.name)")
         }

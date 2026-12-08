@@ -118,7 +118,7 @@ public struct ListReport: Sendable, Equatable, Codable {
 extension ListReport.Owner {
     init(_ owner: ItemOwner) {
         self.init(identifier: owner.identifier, name: owner.name,
-                  kind: owner.kind == .app ? "app" : "developer",
+                  kind: owner.kind.word,
                   bundleIdentifier: owner.bundleIdentifier, appPath: owner.appPath,
                   teamIdentifier: owner.teamIdentifier)
     }
@@ -142,6 +142,16 @@ extension ListReport.Item {
         self.init(id: item.id, name: item.name, kind: item.kind.word, legacy: item.isLegacy, state: state,
                   source: source, uids: item.uids, plist: item.plistPath, executable: item.executablePath,
                   bundle: item.bundlePath, problem: item.plistProblem)
+    }
+}
+
+extension ItemOwner.Kind {
+    public var word: String {
+        switch self {
+        case .app: "app"
+        case .developer: "developer"
+        case .unidentifiedDeveloper: "unidentified developer"
+        }
     }
 }
 

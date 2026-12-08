@@ -73,7 +73,14 @@ public struct BackgroundItem: Sendable, Equatable, Identifiable {
 
 /// The app or developer a group of items belongs to.
 public struct ItemOwner: Sendable, Equatable {
-    public enum Kind: Sendable, Equatable { case app, developer }
+    public enum Kind: Sendable, Equatable {
+        case app
+        case developer
+        /// A developer record with no developer name: unsigned software.
+        /// System Settings lists each item under one as an entry of its own,
+        /// so `Inventory` does too, each in a group named after the item.
+        case unidentifiedDeveloper
+    }
 
     /// The BTM identifier: `2.com.example.app` for apps, a name for developers.
     public var identifier: String
@@ -257,7 +264,7 @@ extension Inventory {
             owners[id] = ItemOwner(
                 identifier: id,
                 name: record.name ?? record.bundleIdentifier ?? strippedIdentifier(id),
-                kind: isApp ? .app : .developer,
+                kind: isApp ? .app : record.developerName == nil ? .unidentifiedDeveloper : .developer,
                 bundleIdentifier: record.bundleIdentifier,
                 appPath: isApp ? record.url : nil,
                 developerName: record.developerName,
@@ -284,8 +291,16 @@ extension Inventory {
         let byName: (BackgroundItem, BackgroundItem) -> Bool = {
             $0.name.localizedStandardCompare($1.name) == .orderedAscending
         }
-        var groups = byOwner.map { id, items in
-            ItemGroup(owner: owners[id] ?? placeholderOwner(id), items: items.sorted(by: byName))
+        var groups: [ItemGroup] = byOwner.flatMap { id, items -> [ItemGroup] in
+            let owner = owners[id] ?? placeholderOwner(id)
+            guard owner.kind == .unidentifiedDeveloper else {
+                return [ItemGroup(owner: owner, items: items.sorted(by: byName))]
+            }
+            return items.map { item in
+                var named = owner
+                named.name = item.name
+                return ItemGroup(owner: named, items: [item])
+            }
         }
         groups.sort { a, b in
             let order = a.owner!.name.localizedStandardCompare(b.owner!.name)
