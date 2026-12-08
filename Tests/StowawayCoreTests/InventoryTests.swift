@@ -313,7 +313,8 @@ import Testing
         let path = try #require(ProcessInfo.processInfo.environment["STOWAWAY_REAL_DUMP"])
         let dump = BTMDump.parse(try String(contentsOfFile: path, encoding: .utf8))
         let scan = LaunchdScan.scan(LaunchdFolder.standard())
-        let inventory = Inventory.merge(dump: dump, scan: scan, homes: [Int(getuid()): NSHomeDirectory()])
+        let inventory = Inventory.merge(dump: dump, scan: scan, homes: [Int(getuid()): NSHomeDirectory()],
+                                        currentUserID: Int(getuid()), apps: AppCatalog(LiveSystem()))
         // No path is left with the dump's /Users/<user ID>.
         let paths = inventory.items.flatMap { [$0.plistPath, $0.bundlePath, $0.executablePath].compactMap { $0 } }
         #expect(!paths.contains { $0.hasPrefix("/Users/\(getuid())/") })

@@ -121,7 +121,7 @@ import Testing
 
     @Test func looksUpApps() {
         let system = FakeSystem()
-        system.addApp("com.example.lanternnotes", at: "/Applications/Lantern Notes.app")
+        system.addApp("/Applications/Lantern Notes.app", bundleIdentifier: "com.example.lanternnotes", name: "Lantern Notes")
         #expect(system.applicationPath(forBundleIdentifier: "com.example.lanternnotes") == "/Applications/Lantern Notes.app")
         #expect(system.applicationPath(forBundleIdentifier: "com.example.gone") == nil)
     }

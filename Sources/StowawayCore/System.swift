@@ -27,6 +27,10 @@ public protocol System: Sendable {
 
     /// The path of the installed app with this bundle identifier, if any.
     func applicationPath(forBundleIdentifier bundleIdentifier: String) -> String?
+    /// The app bundle at `path`; `nil` if there's none.
+    func appInfo(atPath path: String) -> AppInfo?
+    /// The apps in the Applications folders (SW-20).
+    func installedApps() -> [AppInfo]
 }
 
 public enum SystemError: Error, Equatable, CustomStringConvertible {
@@ -74,6 +78,37 @@ public struct LiveSystem: System {
 
     public func applicationPath(forBundleIdentifier bundleIdentifier: String) -> String? {
         NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier)?.path
+    }
+
+    public func appInfo(atPath path: String) -> AppInfo? {
+        var isFolder: ObjCBool = false
+        guard path.hasSuffix(".app"), FileManager.default.fileExists(atPath: path, isDirectory: &isFolder), isFolder.boolValue else {
+            return nil
+        }
+        let url = URL(fileURLWithPath: path)
+        var name = (try? url.resourceValues(forKeys: [.localizedNameKey]).localizedName) ?? url.lastPathComponent
+        if name.hasSuffix(".app") { name.removeLast(4) }
+        return AppInfo(path: path, bundleIdentifier: Bundle(path: path)?.bundleIdentifier, name: name)
+    }
+
+    /// `/Applications`, `~/Applications` and `/System/Applications`, and
+    /// one level of folders inside them (`Utilities`, `TeX`).
+    public func installedApps() -> [AppInfo] {
+        let roots = ["/Applications", (homeDirectory as NSString).appendingPathComponent("Applications"), "/System/Applications"]
+        var apps: [AppInfo] = []
+        for root in roots {
+            for name in ((try? contentsOfDirectory(atPath: root)) ?? []).sorted() where !name.hasPrefix(".") {
+                let path = (root as NSString).appendingPathComponent(name)
+                if name.hasSuffix(".app") {
+                    if let app = appInfo(atPath: path) { apps.append(app) }
+                } else {
+                    for inner in ((try? contentsOfDirectory(atPath: path)) ?? []).sorted() where inner.hasSuffix(".app") {
+                        if let app = appInfo(atPath: (path as NSString).appendingPathComponent(inner)) { apps.append(app) }
+                    }
+                }
+            }
+        }
+        return apps
     }
 
     /// Run a program and return what it printed. What it prints to standard
@@ -133,7 +168,7 @@ extension Inventory {
             }
         }
         var inventory = merge(dump: dump, scan: scan, homes: [system.userID: system.homeDirectory],
-                              currentUserID: system.userID)
+                              currentUserID: system.userID, apps: AppCatalog(system))
         inventory.dumpProblem = problem
         return inventory
     }

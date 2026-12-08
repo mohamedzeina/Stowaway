@@ -11,7 +11,8 @@ final class FakeSystem: System, @unchecked Sendable {
     private var files: [String: Data] = [:]
     private var links: [String: String] = [:]
     private var folders: Set<String> = []
-    private var apps: [String: String] = [:]
+    private var apps: [AppInfo] = []
+    private var installed: Set<String> = []
     private var dump: Result<String, SystemError> = .failure(.couldNotRun("sfltool dumpbtm", reason: "no dump in this test"))
     private var dumpCalls = 0
 
@@ -42,7 +43,13 @@ final class FakeSystem: System, @unchecked Sendable {
 
     func addFolder(_ path: String) { locked { addFolders(for: path + "/x") } }
 
-    func addApp(_ bundleIdentifier: String, at path: String) { locked { apps[bundleIdentifier] = path } }
+    /// An app; `installed` ones are in an Applications folder.
+    func addApp(_ path: String, bundleIdentifier: String?, name: String, installed isInstalled: Bool = true) {
+        locked {
+            apps.append(AppInfo(path: path, bundleIdentifier: bundleIdentifier, name: name))
+            if isInstalled { installed.insert(path) }
+        }
+    }
 
     func setDump(_ result: Result<String, SystemError>) { locked { dump = result } }
 
@@ -83,7 +90,15 @@ final class FakeSystem: System, @unchecked Sendable {
     }
 
     func applicationPath(forBundleIdentifier bundleIdentifier: String) -> String? {
-        locked { apps[bundleIdentifier] }
+        locked { apps.first { $0.bundleIdentifier == bundleIdentifier }?.path }
+    }
+
+    func appInfo(atPath path: String) -> AppInfo? {
+        locked { apps.first { $0.path == path } }
+    }
+
+    func installedApps() -> [AppInfo] {
+        locked { apps.filter { installed.contains($0.path) } }
     }
 
     // MARK: Helpers (call with the lock held)

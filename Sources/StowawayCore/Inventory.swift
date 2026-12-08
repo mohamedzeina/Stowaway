@@ -40,11 +40,13 @@ public struct BackgroundItem: Sendable, Equatable, Identifiable {
     public var ownerIdentifier: String?
     /// Why the plist the record points to couldn't be read, if it couldn't.
     public var plistProblem: String?
+    /// How the owner was guessed, when no BTM record names it (SW-20).
+    public var ownerGuess: OwnerGuess?
 
     public init(id: String, name: String, kind: BTMItemType.Kind, isLegacy: Bool, uids: [Int] = [],
                 record: BTMRecord? = nil, job: LaunchdJob? = nil, plistPath: String? = nil,
                 executablePath: String? = nil, bundlePath: String? = nil, ownerIdentifier: String? = nil,
-                plistProblem: String? = nil) {
+                plistProblem: String? = nil, ownerGuess: OwnerGuess? = nil) {
         self.id = id
         self.name = name
         self.kind = kind
@@ -57,6 +59,7 @@ public struct BackgroundItem: Sendable, Equatable, Identifiable {
         self.bundlePath = bundlePath
         self.ownerIdentifier = ownerIdentifier
         self.plistProblem = plistProblem
+        self.ownerGuess = ownerGuess
     }
 
     public var source: Source {
@@ -214,8 +217,13 @@ extension Inventory {
     /// With `currentUserID`, the dump's groups for other users are left out
     /// and only counted: the current user's items and the system-wide ones
     /// (`-2` and `0`) are shown, as in System Settings (SW-15).
+    ///
+    /// With `apps`, owners get the names Finder shows ("Zoom", not `zoom.us`),
+    /// and items no record owns are given an owner when the program is
+    /// inside an installed app or the label matches one app's bundle
+    /// identifier (SW-20).
     public static func merge(dump: BTMDump?, scan: LaunchdScan, homes: [Int: String] = [:],
-                             currentUserID: Int? = nil) -> Inventory {
+                             currentUserID: Int? = nil, apps: AppCatalog = .none) -> Inventory {
         var dump = dump
         var otherUsersItemCount = 0
         if let currentUserID, let full = dump {
@@ -227,7 +235,7 @@ extension Inventory {
         let records = (dump.map(uniqueRecords) ?? []).map { record, uids in
             (withHomes(record, homes), uids)
         }
-        let owners = findOwners(records)
+        var owners = findOwners(records).mapValues { described($0, apps) }
         var matcher = JobMatcher(scan.jobs)
         var problemsByPath = Dictionary(scan.problems.map { (standardized($0.path), $0) }, uniquingKeysWith: { a, _ in a })
 
@@ -256,6 +264,10 @@ extension Inventory {
                 plistProblem: problem?.reason
             ))
         }
+        // Parents the dump names but doesn't list, like 2.com.apple.weather.
+        for id in Set(items.compactMap(\.ownerIdentifier)) where owners[id] == nil {
+            owners[id] = described(placeholderOwner(id), apps)
+        }
         // An enabled app record is the app itself opening at login (seen on
         // macOS 27.2: such records have nothing under them). Disabled ones
         // are only parents.
@@ -274,6 +286,19 @@ extension Inventory {
                 plistPath: job.path,
                 executablePath: job.executable
             ))
+        }
+        // Owners for items no record owns.
+        for index in items.indices where items[index].ownerIdentifier == nil {
+            let item = items[index]
+            let label = item.job?.label ?? item.record.flatMap(label(of:))
+            guard let (app, guess) = apps.guessOwner(executable: item.executablePath, label: label) else { continue }
+            let id = app.bundleIdentifier.map { "2." + $0 } ?? app.path
+            if owners[id] == nil {
+                owners[id] = ItemOwner(identifier: id, name: app.name, kind: .app,
+                                       bundleIdentifier: app.bundleIdentifier, appPath: app.path)
+            }
+            items[index].ownerIdentifier = id
+            items[index].ownerGuess = guess
         }
 
         return Inventory(
@@ -388,6 +413,19 @@ extension Inventory {
     }
 
     /// An owner the dump names but doesn't list, like `2.com.apple.weather`.
+    /// An app owner with the name Finder shows, and its path when the dump
+    /// didn't say. A recorded path is kept even if the app is gone (SW-22).
+    private static func described(_ owner: ItemOwner, _ apps: AppCatalog) -> ItemOwner {
+        guard owner.kind == .app else { return owner }
+        let app = owner.appPath.flatMap(apps.app(atPath:)) ?? owner.bundleIdentifier.flatMap(apps.app(bundleIdentifier:))
+        guard let app else { return owner }
+        var owner = owner
+        owner.name = app.name
+        if owner.appPath == nil { owner.appPath = app.path }
+        if owner.bundleIdentifier == nil { owner.bundleIdentifier = app.bundleIdentifier }
+        return owner
+    }
+
     private static func placeholderOwner(_ id: String) -> ItemOwner {
         let isApp = typeValue(of: id) == 0x2
         return ItemOwner(identifier: id, name: strippedIdentifier(id), kind: isApp ? .app : .developer,

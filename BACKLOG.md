@@ -6,7 +6,7 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done
 
 ## Now / next / later
 
-- **Now:** M0 and M1 are done: `stowaway list` reads every background item, matches System Settings (SW-14), says who each runs for (SW-15) and falls back to the launchd folders without the password (SW-16). Next is M2, explaining each item, starting with owners (SW-20) and orphans (SW-22).
+- **Now:** M0 and M1 are done: `stowaway list` reads every background item, matches System Settings (SW-14), says who each runs for (SW-15) and falls back to the launchd folders without the password (SW-16). M2 has begun: owners are named and guessed (SW-20); next are orphans (SW-22).
 - **Next:** M2, explaining each item.
 - **Later:** M3 app, M4 safe removal, M5 watching, M6 release.
 
@@ -107,7 +107,10 @@ Done when `stowaway list` shows every item System Settings shows, with its type,
 
 Done when every item answers "whose is this, is it still needed, and what does it do?" in plain words.
 
-- [ ] **SW-20 Owner.** Resolve the owning app from the bundle and parent identifiers through LaunchServices; show its name and icon. Use the app's display name, as System Settings does: the record for Zoom says `zoom.us`, System Settings says "Zoom". For legacy items with no parent, guess from the label (`us.zoom.*` → Zoom) and the executable's location.
+- [x] **SW-20 Owner.** Resolve the owning app from the bundle and parent identifiers through LaunchServices; show its name and icon. Use the app's display name, as System Settings does: the record for Zoom says `zoom.us`, System Settings says "Zoom". For legacy items with no parent, guess from the label (`us.zoom.*` → Zoom) and the executable's location.
+  - *Done:* `AppCatalog` and `AppInfo` in `AppCatalog.swift`; `System` gained `appInfo(atPath:)` and `installedApps()` (`/Applications`, `~/Applications`, `/System/Applications`, one level of folders inside each). `Inventory.merge(apps:)` names app owners as Finder does (`URL.localizedName`: "Zoom" for `zoom.us.app`, whose Info.plist says `zoom.us`) and finds the app for owners the dump names but doesn't list. A recorded app path is kept even when the app is gone (SW-22). Items no record owns get a guessed owner, marked `ownerGuess`: the program is inside an installed app (the outermost one), or else the label shares at least two parts with exactly one installed app's bundle identifier (`com.docker.socket` → `com.docker.docker`); several equal matches (`com.google.*`) mean no guess. A guessed owner joins the app's group from the dump. `stowaway list` marks such groups "guessed". 16 tests (`AppCatalogTests`), including `LiveSystem` reading Finder and the installed apps.
+  - *Checked by hand on this Mac:* without the password, 16 of the 19 jobs get an owner, all correct (Cloudflare WARP, Docker, EA app, TeamViewer, Usage, Windscribe, XQuartz, Zoom); Google's updater (several Google apps), steamclean (Steam deleted) and redis (Homebrew) stay unowned. With the saved dump, the groups now match System Settings' list exactly, "Zoom" included.
+  - *Left for the app (M3):* the owner's icon, from its app path with `NSWorkspace`.
 - [ ] **SW-21 Signer.** Read the code signature of the executable (`SecStaticCode`): developer name, Team ID, Apple-signed, Developer ID, ad-hoc or unsigned. This replaces "item from unidentified developer" with something useful.
 - [ ] **SW-22 Orphans.** Flag items whose app was deleted or whose executable no longer exists. These are the main thing people want to clean up.
 - [ ] **SW-23 Plain-language kind.** "Starts when you log in", "Runs all the time, for every user, with admin rights" (daemon), "Checks for updates on a schedule", "Spotlight plug-in", derived from the type and plist keys.

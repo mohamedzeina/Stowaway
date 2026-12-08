@@ -31,6 +31,9 @@ public struct ListReport: Sendable, Equatable, Codable {
         public var executable: String?
         public var bundle: String?
         public var problem: String?
+        /// When no BTM record names the owner: `program inside the app` or
+        /// `label matches the app` (SW-20).
+        public var ownerGuess: String?
     }
 
     public struct Group: Sendable, Equatable, Codable {
@@ -94,7 +97,8 @@ public struct ListReport: Sendable, Equatable, Codable {
         for group in groups {
             lines.append("")
             if let owner = group.owner {
-                lines.append("\(owner.name) (\(owner.kind))")
+                let guessed = group.items.allSatisfy { $0.ownerGuess != nil }
+                lines.append("\(owner.name) (\(owner.kind)\(guessed ? ", guessed" : ""))")
             } else {
                 lines.append("No known owner")
             }
@@ -164,7 +168,13 @@ extension ListReport.Item {
         }
         self.init(id: item.id, name: item.name, kind: item.kind.word, legacy: item.isLegacy, scope: scope, state: state,
                   source: source, uids: item.uids, plist: item.plistPath, executable: item.executablePath,
-                  bundle: item.bundlePath, problem: item.plistProblem)
+                  bundle: item.bundlePath, problem: item.plistProblem,
+                  ownerGuess: item.ownerGuess.map {
+                      switch $0 {
+                      case .programInsideApp: "program inside the app"
+                      case .labelMatchesApp: "label matches the app"
+                      }
+                  })
     }
 }
 
