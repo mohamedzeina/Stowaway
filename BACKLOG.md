@@ -6,7 +6,7 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done
 
 ## Now / next / later
 
-- **Now:** M0 foundation.
+- **Now:** M0 foundation. The package builds (SW-01); next are tests (SW-02) and CI (SW-03).
 - **Next:** M1, reading every background item, and M2, explaining each one.
 - **Later:** M3 app, M4 safe removal, M5 watching, M6 release.
 
@@ -61,7 +61,7 @@ These shape the plan. Each has an item below.
 
 ## M0 Foundation
 
-- [ ] **SW-01 Package layout.** `Package.swift` with the `StowawayCore` library, the `stowaway` executable and the `StowawayApp` target; `swift build` works.
+- [x] **SW-01 Package layout.** `Package.swift` with the `StowawayCore` library, the `stowaway` executable and the `StowawayApp` target; `swift build` works. The platform is macOS 14 for now, until SW-05.
 - [ ] **SW-02 Tests.** Swift Testing target with a fixture folder. First fixture: a real `sfltool dumpbtm` dump, with personal paths and names replaced.
 - [ ] **SW-03 CI.** GitHub Actions on a macOS runner: build and test on every push and pull request.
 - [ ] **SW-04 App target.** A regular window app (Dock icon, one main window), since this is an inspector you open, not a menu bar tool. `scripts/bundle-app.sh` builds `build/Stowaway.app`, as in Steadio.
