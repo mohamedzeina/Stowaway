@@ -158,7 +158,7 @@ extension Inventory {
     /// set, since it asks for an admin password (SW-17). If the dump fails,
     /// is cancelled or can't be read, the list falls back to the launchd
     /// folders and `dumpProblem` says why (SW-16). Never throws.
-    public static func read(from system: System, includingDump: Bool) -> Inventory {
+    public static func read(from system: System, includingDump: Bool, knownItems: KnownItems = .bundled) -> Inventory {
         let scan = LaunchdScan.scan(LaunchdFolder.standard(home: system.homeDirectory), system: system)
         var dump: BTMDump?
         var problem: DumpProblem?
@@ -185,6 +185,7 @@ extension Inventory {
             .readingSignatures { system.signature(atPath: $0) }
             .readingRunStates(system: system.launchdDomain("system").map(LaunchdDomain.parse),
                               user: system.launchdDomain("gui/\(system.userID)").map(LaunchdDomain.parse))
+            .identifyingKnownItems(knownItems)
     }
 
     /// A failure whose message mentions cancelling is the user saying no to

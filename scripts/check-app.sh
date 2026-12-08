@@ -35,6 +35,11 @@ version="$(sed -n 's/.*static let version = "\(.*\)".*/\1/p' Sources/StowawayCor
 [ "$(read_key CFBundleIconName)" = "Stowaway" ] && [ -s "$app/Contents/Resources/Assets.car" ] \
     && pass "layered icon (Assets.car)" || fail "Assets.car or CFBundleIconName is missing"
 
+# Either layout: SwiftPM writes flat bundles on some builds, Contents/Resources on others.
+core="$app/Contents/Resources/Stowaway_StowawayCore.bundle"
+{ [ -s "$core/KnownItems.json" ] || [ -s "$core/Contents/Resources/KnownItems.json" ]; } \
+    && pass "known-items list (StowawayCore resources)" || fail "Stowaway_StowawayCore.bundle/KnownItems.json is missing"
+
 codesign --verify --strict "$app" 2>/dev/null && pass "signature verifies" || fail "codesign --verify failed"
 
 minimum="$(read_key LSMinimumSystemVersion)"

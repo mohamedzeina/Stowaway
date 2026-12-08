@@ -46,6 +46,8 @@ public struct ListReport: Sendable, Equatable, Codable {
         public var pid: Int?
         /// When it last ran, from the BTM dump.
         public var lastUsed: Date?
+        /// Its entry in the list of known items (SW-25).
+        public var known: Known?
     }
 
     public struct Signer: Sendable, Equatable, Codable {
@@ -68,6 +70,16 @@ public struct ListReport: Sendable, Equatable, Codable {
             default: kind
             }
         }
+    }
+
+    public struct Known: Sendable, Equatable, Codable {
+        public var id: String
+        public var name: String
+        public var does: String
+        public var ifRemoved: String
+        /// `false` when it isn't signed by the maker the list expects.
+        public var signerMatches: Bool?
+        public var sources: [KnownItems.Source]
     }
 
     public struct Missing: Sendable, Equatable, Codable {
@@ -162,6 +174,12 @@ public struct ListReport: Sendable, Equatable, Codable {
                 var summary = item.summary
                 if let lastUsed = item.lastUsed { summary += " Last ran \(day(lastUsed))." }
                 lines.append("      " + summary)
+                if let known = item.known {
+                    lines.append("      \(known.name): \(known.does) If removed: \(known.ifRemoved)")
+                    if known.signerMatches == false {
+                        lines.append("      ! Signed by someone other than the usual maker of \(known.name); look closer before trusting it.")
+                    }
+                }
             }
         }
         if !launchdProblems.isEmpty {
@@ -274,7 +292,11 @@ extension ListReport.Item {
                       }
                   },
                   pid: item.runState.flatMap { if case let .running(pid) = $0 { pid } else { nil } },
-                  lastUsed: item.lastUsed)
+                  lastUsed: item.lastUsed,
+                  known: item.known.map {
+                      ListReport.Known(id: $0.item.id, name: $0.item.name, does: $0.item.does, ifRemoved: $0.item.ifRemoved,
+                                       signerMatches: $0.signerMatches, sources: $0.item.sources)
+                  })
     }
 }
 

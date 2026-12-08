@@ -33,6 +33,9 @@ cp "$bin/StowawayApp" "$exe"
 sdk="$(xcrun --show-sdk-version)"
 vtool -set-build-version macos "$minimum" "$sdk" -replace -output "$exe" "$exe"
 cp Design/Stowaway.icns "$app/Contents/Resources/Stowaway.icns"
+# StowawayCore's resources (the known-items list, SW-25). KnownItems looks
+# for this bundle in Contents/Resources.
+cp -R "$bin/Stowaway_StowawayCore.bundle" "$app/Contents/Resources/"
 # The layered icon (macOS 26 and later draw it with Liquid Glass). actool
 # also writes a Stowaway.icns, replacing the flat one copied above. It
 # resolves relative paths oddly and exits 0 on errors (learned in Steadio),

@@ -12,7 +12,9 @@ let package = Package(
     ],
     targets: [
         // Everything Stowaway reads, explains and plans, independent of any UI.
-        .target(name: "StowawayCore"),
+        // KnownItems.json (SW-25) is copied into Stowaway_StowawayCore.bundle;
+        // scripts/bundle-app.sh puts that bundle in the app's Resources.
+        .target(name: "StowawayCore", resources: [.copy("KnownItems.json")]),
         // Command-line tool for listing and inspecting background items.
         .executableTarget(
             name: "stowaway",

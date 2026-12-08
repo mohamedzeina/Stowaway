@@ -1,0 +1,214 @@
+{
+  "checked": "2026-12-09",
+  "note": "Curated by hand (SW-25). Each entry says what an item does and what removing it costs, with sources. 'kind' is vendor (the maker's own docs), forum (the maker's or Apple's community forums) or research (security research). Labels ending in * match by prefix. A Team ID, when given, was read from a signed copy on a real Mac; an item with the label but another signer is flagged.",
+  "items": [
+    {
+      "id": "google-updater",
+      "name": "Google Updater",
+      "labels": [
+        "com.google.GoogleUpdater.wake",
+        "com.google.GoogleUpdater.wake.system",
+        "com.google.keystone.*"
+      ],
+      "teamIdentifiers": [
+        "EQHXZ8M8AV"
+      ],
+      "does": "Keeps Chrome and other Google apps up to date; wakes about once an hour to check.",
+      "ifRemoved": "Google apps stop updating themselves, and installing or updating Chrome tends to put it back. Safe to remove if no Google apps are installed.",
+      "sources": [
+        {
+          "title": "Should googleupdater be removed (Apple Community)",
+          "url": "https://discussions.apple.com/thread/256191163",
+          "kind": "forum"
+        },
+        {
+          "title": "Google LLC Running in Background on Mac (Apple Community)",
+          "url": "https://discussions.apple.com/thread/255173714",
+          "kind": "forum"
+        }
+      ]
+    },
+    {
+      "id": "zoom-updater",
+      "name": "Zoom updater",
+      "labels": [
+        "us.zoom.updater",
+        "us.zoom.updater.login.check"
+      ],
+      "teamIdentifiers": [
+        "BJ4HAAB9B3"
+      ],
+      "does": "Checks for new versions of Zoom, including when you log in.",
+      "ifRemoved": "Zoom stops updating itself; you'd update it by hand or reinstall. Zoom itself keeps working.",
+      "sources": [
+        {
+          "title": "Stop Zoom from launching on logging into macOS account (Zoom Community)",
+          "url": "https://community.zoom.com/meetings-2/stop-zoom-from-launching-on-logging-into-macos-account-17697",
+          "kind": "forum"
+        },
+        {
+          "title": "You're Muted, Rooted (Patrick Wardle, on Zoom's updater)",
+          "url": "https://speakerdeck.com/patrickwardle/youre-muted-rooted",
+          "kind": "research"
+        }
+      ]
+    },
+    {
+      "id": "zoom-daemon",
+      "name": "Zoom update helper",
+      "labels": [
+        "us.zoom.ZoomDaemon"
+      ],
+      "teamIdentifiers": [
+        "BJ4HAAB9B3"
+      ],
+      "does": "Runs as root so Zoom's updater can install new versions without asking for your password; it only installs packages signed by Zoom.",
+      "ifRemoved": "Zoom updates need your password, or fail. Meetings are unaffected.",
+      "sources": [
+        {
+          "title": "You're Muted, Rooted (Patrick Wardle, on Zoom's update daemon)",
+          "url": "https://speakerdeck.com/patrickwardle/youre-muted-rooted",
+          "kind": "research"
+        }
+      ]
+    },
+    {
+      "id": "microsoft-autoupdate",
+      "name": "Microsoft AutoUpdate",
+      "labels": [
+        "com.microsoft.update.agent",
+        "com.microsoft.autoupdate.helper",
+        "com.microsoft.autoupdate.*"
+      ],
+      "does": "Wakes Microsoft AutoUpdate to check for updates to Office, Teams, Edge and other Microsoft apps.",
+      "ifRemoved": "Microsoft apps stop checking for updates on their own; you can still check from an app's Help menu. Safe to remove if no Microsoft apps are installed.",
+      "sources": [
+        {
+          "title": "Disruptive Microsoft Auto Update (Microsoft Q&A)",
+          "url": "https://learn.microsoft.com/en-us/answers/questions/5849528/disruptive-microsoft-auto-update",
+          "kind": "forum"
+        },
+        {
+          "title": "Disabling Microsoft AutoUpdate (Microsoft Tech Community)",
+          "url": "https://techcommunity.microsoft.com/discussions/microsoft-365/disabling-microsoft-autoupdate/4452599",
+          "kind": "forum"
+        }
+      ]
+    },
+    {
+      "id": "adobe-genuine-service",
+      "name": "Adobe Genuine Service",
+      "labels": [
+        "com.adobe.agsservice",
+        "com.adobe.AGSService"
+      ],
+      "does": "Checks that installed Adobe apps are genuine and licensed.",
+      "ifRemoved": "Creative Cloud may reinstall it or complain; Adobe apps may stop opening. Safe to remove if no Adobe apps are installed.",
+      "sources": [
+        {
+          "title": "Error 8 when installing Adobe apps (Adobe Help)",
+          "url": "https://helpx.adobe.com/download-install/apps/troubleshoot/error-codes-1-99/ags_error8.html",
+          "kind": "vendor"
+        }
+      ]
+    },
+    {
+      "id": "adobe-gc-invoker",
+      "name": "Adobe Software Integrity Service",
+      "labels": [
+        "com.adobe.GC.Invoker-1.0",
+        "com.adobe.GC.*"
+      ],
+      "does": "Checks Adobe app files for tampering and invalid licences.",
+      "ifRemoved": "Adobe apps may reinstall it; with no Adobe apps installed it's a leftover.",
+      "sources": [
+        {
+          "title": "AdobeGCInvoker process (Adobe Help, Windows)",
+          "url": "https://helpx.adobe.com/creative-cloud/kb/adobegcinvoker-process-filling-up-task-scheduler.html",
+          "kind": "vendor"
+        },
+        {
+          "title": "Do I need Adobe launch agents and daemons? (Adobe Community)",
+          "url": "https://community.adobe.com/questions-617/do-i-need-adobe-launch-agents-and-daemons-451482",
+          "kind": "forum"
+        }
+      ]
+    },
+    {
+      "id": "adobe-armdc",
+      "name": "Adobe Acrobat updater",
+      "labels": [
+        "com.adobe.ARMDC.*",
+        "com.adobe.ARMDCHelper.*"
+      ],
+      "does": "Checks for and installs updates to Adobe Acrobat and Acrobat Reader.",
+      "ifRemoved": "Acrobat and Reader stop updating themselves. Safe to remove if neither is installed.",
+      "sources": [
+        {
+          "title": "Do I need Adobe launch agents and daemons? (Adobe Community)",
+          "url": "https://community.adobe.com/questions-617/do-i-need-adobe-launch-agents-and-daemons-451482",
+          "kind": "forum"
+        }
+      ]
+    },
+    {
+      "id": "docker-vmnetd",
+      "name": "Docker Desktop privileged helper",
+      "labels": [
+        "com.docker.vmnetd"
+      ],
+      "teamIdentifiers": [
+        "9BNSXJN65R"
+      ],
+      "does": "Does the few things Docker Desktop needs root for, such as binding ports below 1024. Uses nothing while Docker isn't connected to it.",
+      "ifRemoved": "Docker Desktop asks for your password to put it back; some features need it. Safe to remove if Docker Desktop is gone.",
+      "sources": [
+        {
+          "title": "Understand permission requirements for Docker Desktop on Mac (Docker Docs)",
+          "url": "https://docs.docker.com/desktop/setup/install/mac-permission-requirements/",
+          "kind": "vendor"
+        },
+        {
+          "title": "Troubleshoot topics for Docker Desktop (Docker Docs)",
+          "url": "https://docs.docker.com/desktop/troubleshoot-and-support/troubleshoot/topics/",
+          "kind": "vendor"
+        }
+      ]
+    },
+    {
+      "id": "docker-socket",
+      "name": "Docker Desktop socket helper",
+      "labels": [
+        "com.docker.socket"
+      ],
+      "teamIdentifiers": [
+        "9BNSXJN65R"
+      ],
+      "does": "A root helper installed with Docker Desktop; Docker's docs list it without saying what it does.",
+      "ifRemoved": "Docker Desktop puts it back when it starts. Safe to remove if Docker Desktop is gone (Docker's own clean-up steps remove it).",
+      "sources": [
+        {
+          "title": "Resolve the recent Docker Desktop issue on macOS (Docker Docs)",
+          "url": "https://docs.docker.com/desktop/cert-revoke-solution/",
+          "kind": "vendor"
+        }
+      ]
+    },
+    {
+      "id": "homebrew-service",
+      "name": "Homebrew service",
+      "labels": [
+        "homebrew.mxcl.*"
+      ],
+      "does": "A program from Homebrew (a database, a server) that someone started with `brew services start`; it starts when you log in.",
+      "ifRemoved": "Better switched off with `brew services stop <name>`, which removes it the way Homebrew expects.",
+      "sources": [
+        {
+          "title": "Starting and stopping background services with Homebrew (thoughtbot)",
+          "url": "https://thoughtbot.com/blog/starting-and-stopping-background-services-with-homebrew",
+          "kind": "forum"
+        }
+      ]
+    }
+  ]
+}

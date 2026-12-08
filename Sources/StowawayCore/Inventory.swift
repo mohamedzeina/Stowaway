@@ -51,6 +51,8 @@ public struct BackgroundItem: Sendable, Equatable, Identifiable {
     /// Whether it's running now (SW-24); `nil` when it can't be known or
     /// doesn't apply (plug-ins).
     public var runState: RunState?
+    /// Its entry in the list of known items, if it has one (SW-25).
+    public var known: KnownMatch?
 
     public init(id: String, name: String, kind: BTMItemType.Kind, isLegacy: Bool, uids: [Int] = [],
                 record: BTMRecord? = nil, job: LaunchdJob? = nil, plistPath: String? = nil,
