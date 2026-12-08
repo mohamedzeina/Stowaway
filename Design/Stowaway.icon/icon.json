@@ -1,8 +1,8 @@
 {
   "fill": {
     "linear-gradient": [
-      "srgb:0.18039,0.52549,0.67059,1.00000",
-      "srgb:0.07059,0.24314,0.34118,1.00000"
+      "srgb:0.12157,0.43529,0.54510,1.00000",
+      "srgb:0.05098,0.20392,0.27451,1.00000"
     ],
     "orientation": {
       "start": {
@@ -19,18 +19,6 @@
     {
       "layers": [
         {
-          "image-name": "bolts.svg",
-          "name": "bolts"
-        }
-      ],
-      "shadow": {
-        "kind": "neutral",
-        "opacity": 0.3
-      }
-    },
-    {
-      "layers": [
-        {
           "image-name": "ring.svg",
           "name": "ring"
         }
@@ -43,14 +31,22 @@
     {
       "layers": [
         {
-          "image-name": "eyes.svg",
-          "name": "eyes"
+          "image-name": "item.svg",
+          "name": "item"
         }
       ],
       "shadow": {
         "kind": "neutral",
         "opacity": 0.4
       }
+    },
+    {
+      "layers": [
+        {
+          "image-name": "rows.svg",
+          "name": "rows"
+        }
+      ]
     },
     {
       "layers": [
