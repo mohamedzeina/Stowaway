@@ -45,6 +45,15 @@ public protocol System: Sendable {
     /// Run an `sh` script as root, after macOS's administrator password
     /// prompt (SW-40). Throws if it's cancelled or the script fails.
     func runAsAdministrator(_ script: String) throws
+    /// Make a folder and any missing ones above it (SW-42).
+    func createDirectory(atPath path: String) throws
+    /// Write a file, replacing one that's there.
+    func writeFile(_ data: Data, atPath path: String) throws
+    /// Move a file or link; throws if something is already at `toPath`.
+    func moveItem(atPath path: String, toPath: String) throws
+    /// Delete a file or an empty folder: only Stowaway's own notes and
+    /// entries, never a background item's files.
+    func removeItem(atPath path: String) throws
 }
 
 public enum SystemError: Error, Equatable, CustomStringConvertible {
@@ -101,6 +110,22 @@ public struct LiveSystem: System {
     public func runAsAdministrator(_ script: String) throws {
         let escaped = script.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
         _ = try Self.run("/usr/bin/osascript", ["-e", "do shell script \"\(escaped)\" with administrator privileges"])
+    }
+
+    public func createDirectory(atPath path: String) throws {
+        try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
+    }
+
+    public func writeFile(_ data: Data, atPath path: String) throws {
+        try data.write(to: URL(fileURLWithPath: path), options: .atomic)
+    }
+
+    public func moveItem(atPath path: String, toPath: String) throws {
+        try FileManager.default.moveItem(atPath: path, toPath: toPath)
+    }
+
+    public func removeItem(atPath path: String) throws {
+        try FileManager.default.removeItem(atPath: path)
     }
 
     public func applicationPath(forBundleIdentifier bundleIdentifier: String) -> String? {

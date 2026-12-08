@@ -178,7 +178,15 @@ Done when the user can remove an unwanted item and get it back if something brea
     - **Window:** a Switch Off… / Switch On… button in the detail pane and the context menu, with a confirmation that says what will happen. Copy and Settings moved into a "…" menu.
     - 13 tests (`SwitchingTests`), all against `FakeSystem`. One runs the administrator script through a real `sh` with a stand-in for launchctl. Nothing was switched on this Mac.
   - *Still to check:* Mohamed switches one item of his choice off and on again: one agent, and one daemon (the password prompt). Whether System Settings' own switch follows launchctl's isn't known yet; that's checked at the same time.
-- [ ] **SW-42 Remove a user item.** Stop it, then move its plist to Stowaway's own "Removed" folder (never delete).
+- [~] **SW-42 Remove a user item.** Stop it, then move its plist to Stowaway's own "Removed" folder (never delete).
+  - *So far:* `RemovalPlan` (`StowawayCore/Removal.swift`).
+    - **Only the user's own agents** (`~/Library/LaunchAgents`). Items for the whole Mac wait for SW-43, and Apple's are refused.
+    - **Steps:** `bootout gui/<uid>/<label>` (skipped when it isn't loaded, and fine if it's already gone), then the plist moves into a new entry in `~/Library/Application Support/Stowaway/Removed/<date> <label>/`, beside a "Removed by Stowaway.json" note: label, title, original path, domain and date.
+    - **Failures:** if the stop fails nothing moves. If the move fails, it says the item was left stopped. A linked plist moves as the link, so the app's own copy stays.
+    - **Files:** the `System` protocol gained `createDirectory`, `writeFile`, `moveItem` (never overwrites) and `removeItem` (only for Stowaway's own entries).
+    - **Window:** Remove… in the context menu and in the detail pane's "…" menu, with a confirmation that says nothing is deleted and that its app may add it back.
+    - 10 tests (`RemovalTests`): the fake, plus the live file calls in a temporary folder.
+  - *Still to check:* with restore (SW-47) in, Mohamed removes and restores an item he picks.
 - [ ] **SW-43 Remove a system-wide item** with the admin prompt from SW-40.
 - [ ] **SW-44 Guard rails.** Refuse Apple's items and anything SIP protects; warn for items whose owner app is still installed; say what will stop working before confirming.
 - [ ] **SW-45 Items inside apps.** For `SMAppService` agents and login items, offer the switch-off from SW-41 and explain that removing them means removing the app.

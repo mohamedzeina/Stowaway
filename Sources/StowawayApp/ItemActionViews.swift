@@ -26,15 +26,71 @@ extension BackgroundItem {
     func switchPlan() -> Result<SwitchPlan, SwitchRefusal> { switchPlan(switchDirection, userID: Int(getuid())) }
 }
 
+/// The changes the window can ask for (M4).
+enum ChangeKind {
+    case toggle, remove
+}
+
+/// A change waiting for the user to confirm it.
+struct PendingChange {
+    enum Plan {
+        case toggle(SwitchPlan)
+        case remove(RemovalPlan)
+    }
+
+    let item: BackgroundItem
+    let plan: Plan
+
+    init?(_ item: BackgroundItem, _ kind: ChangeKind) {
+        self.item = item
+        switch kind {
+        case .toggle:
+            guard case let .success(plan) = item.switchPlan() else { return nil }
+            self.plan = .toggle(plan)
+        case .remove:
+            guard case let .success(plan) = item.removalPlan(userID: Int(getuid())) else { return nil }
+            self.plan = .remove(plan)
+        }
+    }
+
+    var title: String {
+        switch plan {
+        case let .toggle(plan): "\(plan.direction == .off ? "Switch off" : "Switch on") “\(item.title)”?"
+        case .remove: "Remove “\(item.title)”?"
+        }
+    }
+
+    var confirmTitle: String {
+        switch plan {
+        case let .toggle(plan): plan.direction == .off ? "Switch Off" : "Switch On"
+        case .remove: "Remove"
+        }
+    }
+
+    var explanation: String {
+        switch plan {
+        case let .toggle(plan): plan.explanation
+        case let .remove(plan): plan.explanation
+        }
+    }
+
+    var isDestructive: Bool {
+        if case .remove = plan { return true }
+        return false
+    }
+}
+
 /// Menu items for a row's context menu.
 struct ItemActionMenu: View {
     let item: BackgroundItem
-    let requestSwitch: (BackgroundItem) -> Void
+    let requestChange: (BackgroundItem, ChangeKind) -> Void
 
     var body: some View {
         let actions = item.actions
-        Button(item.switchTitle) { requestSwitch(item) }
+        Button(item.switchTitle) { requestChange(item, .toggle) }
             .disabled((try? item.switchPlan().get()) == nil)
+        Button("Remove…") { requestChange(item, .remove) }
+            .disabled((try? item.removalPlan(userID: Int(getuid())).get()) == nil)
         Divider()
         Button("Show in Finder") { actions.revealPath.map(ItemActionsRunner.reveal) }
             .disabled(actions.revealPath == nil)
@@ -52,14 +108,14 @@ struct ItemActionMenu: View {
 /// Buttons under the detail pane's title.
 struct ItemActionBar: View {
     let item: BackgroundItem
-    let requestSwitch: (BackgroundItem) -> Void
+    let requestChange: (BackgroundItem, ChangeKind) -> Void
 
     var body: some View {
         let actions = item.actions
         let plan = item.switchPlan()
         HStack(spacing: 8) {
             Button(item.switchDirection == .off ? "Switch Off…" : "Switch On…",
-                   systemImage: item.switchDirection == .off ? "pause.circle" : "play.circle") { requestSwitch(item) }
+                   systemImage: item.switchDirection == .off ? "pause.circle" : "play.circle") { requestChange(item, .toggle) }
                 .disabled((try? plan.get()) == nil)
                 .help({ if case let .failure(refusal) = plan { return refusal.description }
                         return item.switchDirection == .off ? "Stop it and keep it from starting again" : "Let it start again" }())
@@ -72,13 +128,16 @@ struct ItemActionBar: View {
                 }
                 if !actions.copyables.isEmpty { Divider() }
                 Button("Open Login Items Settings") { ItemActionsRunner.openLoginItemsSettings() }
+                Divider()
+                Button("Remove…", role: .destructive) { requestChange(item, .remove) }
+                    .disabled((try? item.removalPlan(userID: Int(getuid())).get()) == nil)
             } label: {
                 Label("More", systemImage: "ellipsis.circle")
                     .labelStyle(.iconOnly)
             }
             .menuIndicator(.hidden)
             .fixedSize()
-            .help("Copy its paths, or open Login Items & Extensions in System Settings")
+            .help("Copy its paths, open Login Items & Extensions, or remove it")
         }
         .fixedSize()
         .controlSize(.small)

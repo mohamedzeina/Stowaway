@@ -12,11 +12,20 @@ struct ContentView: View {
     @State private var filter = InventoryFilter()
     @AppStorage("welcomeSeenVersion") private var welcomeSeenVersion = 0
     /// The switch waiting for confirmation, and how the last one went (SW-41).
-    @State private var pendingSwitch: (item: BackgroundItem, plan: SwitchPlan)?
-    @State private var switchProblem: String?
+    @State private var pendingChange: PendingChange?
+    @State private var changeProblem: String?
 
-    private func requestSwitch(_ item: BackgroundItem) {
-        if case let .success(plan) = item.switchPlan() { pendingSwitch = (item, plan) }
+    private func requestChange(_ item: BackgroundItem, _ kind: ChangeKind) {
+        pendingChange = PendingChange(item, kind)
+    }
+
+    private func perform(_ change: PendingChange) async {
+        switch change.plan {
+        case let .toggle(plan):
+            if case let .failed(message) = await model.perform(plan) { changeProblem = "Nothing was changed. \(message)" }
+        case let .remove(plan):
+            if case let .failed(message) = await model.perform(plan) { changeProblem = message }
+        }
     }
 
     private var selectedItem: BackgroundItem? {
@@ -29,9 +38,9 @@ struct ContentView: View {
                 let shown = inventory.filtered(by: filter)
                 ItemList(inventory: shown, total: inventory.items.count, isFiltering: filter.isActive,
                          selection: $selection, showEverything: { confirmingEverything = true },
-                         requestSwitch: requestSwitch)
+                         requestChange: requestChange)
                     .inspector(isPresented: $showingDetails) {
-                        DetailPane(inventory: shown, selection: selection, requestSwitch: requestSwitch)
+                        DetailPane(inventory: shown, selection: selection, requestChange: requestChange)
                             .inspectorColumnWidth(min: 280, ideal: 340, max: 520)
                     }
             } else {
@@ -72,25 +81,20 @@ struct ContentView: View {
                 Stowaway only reads; it doesn't change anything.
                 """)
         }
-        .confirmationDialog(pendingSwitch.map { "\($0.plan.direction == .off ? "Switch off" : "Switch on") “\($0.item.title)”?" } ?? "",
-                            isPresented: Binding(get: { pendingSwitch != nil }, set: { if !$0 { pendingSwitch = nil } }),
-                            presenting: pendingSwitch) { pending in
-            Button(pending.plan.direction == .off ? "Switch Off" : "Switch On") {
-                Task {
-                    switch await model.perform(pending.plan) {
-                    case .done, .cancelled: break
-                    case let .failed(message): switchProblem = message
-                    }
-                }
+        .confirmationDialog(pendingChange?.title ?? "",
+                            isPresented: Binding(get: { pendingChange != nil }, set: { if !$0 { pendingChange = nil } }),
+                            presenting: pendingChange) { change in
+            Button(change.confirmTitle, role: change.isDestructive ? .destructive : nil) {
+                Task { await perform(change) }
             }
             Button("Cancel", role: .cancel) {}
-        } message: { pending in
-            Text(pending.plan.explanation)
+        } message: { change in
+            Text(change.explanation)
         }
-        .alert("It couldn't be switched", isPresented: Binding(get: { switchProblem != nil }, set: { if !$0 { switchProblem = nil } })) {
+        .alert("That didn't work", isPresented: Binding(get: { changeProblem != nil }, set: { if !$0 { changeProblem = nil } })) {
             Button("OK") {}
         } message: {
-            Text("Nothing else was changed. launchctl said: \(switchProblem ?? "")")
+            Text(changeProblem ?? "")
         }
         .focusedSceneValue(\.selectedItem, selectedItem)
         .sheet(isPresented: Binding(get: { Welcome.shouldShow(seenVersion: welcomeSeenVersion) },
@@ -114,7 +118,7 @@ struct ItemList: View {
     let isFiltering: Bool
     @Binding var selection: BackgroundItem.ID?
     let showEverything: () -> Void
-    let requestSwitch: (BackgroundItem) -> Void
+    let requestChange: (BackgroundItem, ChangeKind) -> Void
 
     var body: some View {
         List(selection: $selection) {
@@ -130,7 +134,7 @@ struct ItemList: View {
                     ForEach(group.items) { item in
                         ItemRow(item: item)
                             .tag(item.id)
-                            .contextMenu { ItemActionMenu(item: item, requestSwitch: requestSwitch) }
+                            .contextMenu { ItemActionMenu(item: item, requestChange: requestChange) }
                     }
                 } header: {
                     GroupHeader(group: group)

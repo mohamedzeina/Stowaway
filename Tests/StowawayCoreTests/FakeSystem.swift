@@ -143,6 +143,46 @@ final class FakeSystem: System, @unchecked Sendable {
         }
     }
 
+    private var failingMoves = false
+    /// Make every move fail, as a full disk or a locked file would.
+    func failMoves() { locked { failingMoves = true } }
+
+    func createDirectory(atPath path: String) throws {
+        locked { addFolders(for: path + "/x") }
+    }
+
+    func writeFile(_ data: Data, atPath path: String) throws {
+        locked {
+            files[path] = data
+            addFolders(for: path)
+        }
+    }
+
+    func moveItem(atPath path: String, toPath: String) throws {
+        try locked {
+            if failingMoves { throw CocoaError(.fileWriteNoPermission) }
+            guard files[toPath] == nil, links[toPath] == nil, !folders.contains(toPath) else { throw CocoaError(.fileWriteFileExists) }
+            guard folders.contains((toPath as NSString).deletingLastPathComponent) else { throw CocoaError(.fileNoSuchFile) }
+            if let link = links.removeValue(forKey: path) {
+                links[toPath] = link
+            } else if let data = files.removeValue(forKey: path) {
+                files[toPath] = data
+            } else {
+                throw CocoaError(.fileNoSuchFile)
+            }
+        }
+    }
+
+    func removeItem(atPath path: String) throws {
+        try locked {
+            if files.removeValue(forKey: path) != nil || links.removeValue(forKey: path) != nil { return }
+            guard folders.contains(path) else { throw CocoaError(.fileNoSuchFile) }
+            let inside = (Array(files.keys) + Array(links.keys) + Array(folders)).contains { $0.hasPrefix(path + "/") }
+            if inside { throw CocoaError(.fileWriteNoPermission) }
+            folders.remove(path)
+        }
+    }
+
     // MARK: Helpers (call with the lock held)
 
     private func resolved(_ path: String) -> String {

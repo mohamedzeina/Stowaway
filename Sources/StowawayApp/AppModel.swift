@@ -36,4 +36,13 @@ final class AppModel {
         await read()
         return outcome
     }
+
+    /// Remove a user's item into the Removed folder (SW-42), then read again.
+    func perform(_ plan: RemovalPlan) async -> RemovalOutcome {
+        isReading = true
+        let outcome = await Task.detached(priority: .userInitiated) { plan.perform(on: LiveSystem()) }.value
+        isReading = false
+        await read()
+        return outcome
+    }
 }
