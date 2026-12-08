@@ -47,15 +47,18 @@ public struct ListReport: Sendable, Equatable, Codable {
     /// Whether the BTM dump was read. Without it the list holds only the
     /// launchd folders' jobs.
     public var includesDump: Bool
+    /// Why the dump was asked for but not used, if it was (SW-16).
+    public var dumpProblem: String?
     public var groups: [Group]
     public var dumpWarnings: [String]
     public var launchdProblems: [Problem]
     /// Items of other users on this Mac, left out (SW-15).
     public var otherUsersItemCount: Int
 
-    public init(_ inventory: Inventory, includesDump: Bool) {
+    public init(_ inventory: Inventory) {
         version = Stowaway.version
-        self.includesDump = includesDump
+        includesDump = inventory.includesDump
+        dumpProblem = inventory.dumpProblem?.description
         groups = inventory.groups.map { group in
             Group(owner: group.owner.map(Owner.init), items: group.items.map(Item.init))
         }
@@ -78,6 +81,9 @@ public struct ListReport: Sendable, Equatable, Codable {
         let count = "\(itemCount) background item\(itemCount == 1 ? "" : "s")"
         if includesDump {
             lines.append("\(count).")
+        } else if let dumpProblem {
+            lines.append("The full list couldn't be read: \(dumpProblem).")
+            lines.append("\(count) in the launchd folders only; items registered from inside apps aren't shown.")
         } else {
             lines.append("\(count) in the launchd folders. Items registered from inside apps aren't shown:")
             lines.append("run `stowaway list --all` for everything (it asks for an admin password).")

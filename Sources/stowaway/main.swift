@@ -37,9 +37,14 @@ case "list":
         default: fail("unknown option '\(argument)' for list\n\n\(usage)", status: 64)
         }
     }
+    // A failed dump still lists the launchd folders (SW-16); with --json the
+    // reason goes to standard error too, so scripts notice.
+    let inventory = Inventory.read(from: LiveSystem(), includingDump: all)
+    let report = ListReport(inventory)
+    if json, let problem = inventory.dumpProblem {
+        FileHandle.standardError.write(Data("stowaway: the full list couldn't be read: \(problem)\n".utf8))
+    }
     do {
-        let inventory = try Inventory.read(from: LiveSystem(), includingDump: all)
-        let report = ListReport(inventory, includesDump: all)
         print(json ? try report.json() : report.text(), terminator: "")
     } catch {
         fail("\(error)", status: 1)

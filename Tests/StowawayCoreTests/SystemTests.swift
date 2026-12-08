@@ -34,7 +34,7 @@ import Testing
         let system = FakeSystem()
         try system.addPlist("/Library/LaunchAgents/com.example.a.plist", ["Label": "com.example.a"])
         system.setDump(.success(try Fixtures.text("dumpbtm-27.2.txt")))
-        let inventory = try Inventory.read(from: system, includingDump: false)
+        let inventory = Inventory.read(from: system, includingDump: false)
         #expect(system.dumpCallCount == 0)
         #expect(inventory.items.map(\.name) == ["com.example.a"])
     }
@@ -43,7 +43,7 @@ import Testing
         let system = FakeSystem(home: "/Users/501")
         try system.addPlist("/Users/501/Library/LaunchAgents/org.example.cachewarmer.plist", ["Label": "org.example.cachewarmer"])
         system.setDump(.success(try Fixtures.text("dumpbtm-27.2.txt")))
-        let inventory = try Inventory.read(from: system, includingDump: true)
+        let inventory = Inventory.read(from: system, includingDump: true)
         #expect(system.dumpCallCount == 1)
         #expect(inventory.items.count == 10)
         #expect(inventory.items.first { $0.id == "8.org.example.cachewarmer" }?.source == .both)
@@ -51,21 +51,72 @@ import Testing
         let me = FakeSystem(home: "/Users/me", userID: 501)
         try me.addPlist("/Users/me/Library/LaunchAgents/org.example.cachewarmer.plist", ["Label": "org.example.cachewarmer"])
         me.setDump(.success(try Fixtures.text("dumpbtm-27.2.txt")))
-        let fixed = try Inventory.read(from: me, includingDump: true)
+        let fixed = Inventory.read(from: me, includingDump: true)
         #expect(fixed.items.first { $0.id == "8.org.example.cachewarmer" }?.plistPath == "/Users/me/Library/LaunchAgents/org.example.cachewarmer.plist")
     }
 
-    @Test func aFailedDumpThrows() {
+    // MARK: When the dump fails (SW-16)
+
+    /// A Mac with one job in its folders and the given dump.
+    private func macWithOneJob(dump: Result<String, SystemError>) throws -> FakeSystem {
         let system = FakeSystem()
-        let failure = SystemError.failed("/usr/bin/sfltool dumpbtm", status: 1, message: "User canceled.")
-        system.setDump(.failure(failure))
-        #expect(throws: failure) { try Inventory.read(from: system, includingDump: true) }
+        try system.addPlist("/Library/LaunchDaemons/com.example.d.plist", ["Label": "com.example.d"])
+        system.setDump(dump)
+        return system
     }
 
-    @Test func anEmptyMac() throws {
+    @Test func aCancelledPasswordDialogFallsBackToTheFolders() throws {
+        let system = try macWithOneJob(dump: .failure(.failed("/usr/bin/sfltool dumpbtm", status: 1, message: "Error: User canceled.")))
+        let inventory = Inventory.read(from: system, includingDump: true)
+        #expect(inventory.dumpProblem == .cancelled)
+        #expect(!inventory.includesDump)
+        #expect(inventory.items.map(\.name) == ["com.example.d"])
+    }
+
+    @Test func aFailedDumpFallsBackWithItsReason() throws {
+        let system = try macWithOneJob(dump: .failure(.failed("/usr/bin/sfltool dumpbtm", status: 2, message: "something broke")))
+        let inventory = Inventory.read(from: system, includingDump: true)
+        #expect(inventory.dumpProblem == .failed("/usr/bin/sfltool dumpbtm failed (exit status 2): something broke"))
+        #expect(inventory.items.count == 1)
+
+        let missing = try macWithOneJob(dump: .failure(.couldNotRun("/usr/bin/sfltool dumpbtm", reason: "no such file")))
+        #expect(Inventory.read(from: missing, includingDump: true).dumpProblem == .failed("couldn't run /usr/bin/sfltool dumpbtm: no such file"))
+    }
+
+    @Test func anEmptyDumpFallsBack() throws {
+        for output in ["", "\n\n", "   "] {
+            let inventory = Inventory.read(from: try macWithOneJob(dump: .success(output)), includingDump: true)
+            #expect(inventory.dumpProblem == .empty)
+            #expect(inventory.items.count == 1)
+        }
+    }
+
+    @Test func anUnreadableDumpFallsBack() throws {
+        let inventory = Inventory.read(from: try macWithOneJob(dump: .success("Something new from Apple\nwith no records\n")), includingDump: true)
+        #expect(inventory.dumpProblem == .unreadable(warnings: 2))
+        #expect(!inventory.includesDump)
+        #expect(inventory.items.count == 1)
+    }
+
+    @Test func aDumpWithNoRecordsIsStillADump() throws {
+        // A Mac with nothing registered: the groups are there, just empty.
+        let inventory = Inventory.read(from: try macWithOneJob(dump: .success(" Records for UID 501 : X\n\n Items:\n")), includingDump: true)
+        #expect(inventory.dumpProblem == nil)
+        #expect(inventory.includesDump)
+    }
+
+    @Test func noProblemWhenTheDumpWasntAskedFor() throws {
+        let inventory = Inventory.read(from: try macWithOneJob(dump: .failure(.couldNotRun("x", reason: "y"))), includingDump: false)
+        #expect(inventory.dumpProblem == nil)
+        #expect(!inventory.includesDump)
+    }
+
+    @Test func anEmptyMac() {
         let system = FakeSystem()
-        system.setDump(.success(""))
-        #expect(try Inventory.read(from: system, includingDump: true) == Inventory())
+        system.setDump(.success(" Records for UID 501 : X\n"))
+        let inventory = Inventory.read(from: system, includingDump: true)
+        #expect(inventory.items.isEmpty)
+        #expect(inventory.includesDump)
     }
 
     @Test func looksUpApps() {

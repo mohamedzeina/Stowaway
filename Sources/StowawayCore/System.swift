@@ -110,12 +110,39 @@ public struct LiveSystem: System {
 extension Inventory {
     /// Read everything from `system` and merge it. The launchd folders are
     /// always read (no password); the dump only when `includingDump` is
-    /// set, since it asks for an admin password (SW-17). A failed dump
-    /// throws, for now; SW-16 will fall back to the folders instead.
-    public static func read(from system: System, includingDump: Bool) throws -> Inventory {
+    /// set, since it asks for an admin password (SW-17). If the dump fails,
+    /// is cancelled or can't be read, the list falls back to the launchd
+    /// folders and `dumpProblem` says why (SW-16). Never throws.
+    public static func read(from system: System, includingDump: Bool) -> Inventory {
         let scan = LaunchdScan.scan(LaunchdFolder.standard(home: system.homeDirectory), system: system)
-        let dump = includingDump ? BTMDump.parse(try system.dumpBTM()) : nil
-        return merge(dump: dump, scan: scan, homes: [system.userID: system.homeDirectory],
-                     currentUserID: system.userID)
+        var dump: BTMDump?
+        var problem: DumpProblem?
+        if includingDump {
+            switch Result(catching: { try system.dumpBTM() }) {
+            case let .failure(error):
+                problem = dumpProblem(for: error)
+            case let .success(text) where text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty:
+                problem = .empty
+            case let .success(text):
+                let parsed = BTMDump.parse(text)
+                if parsed.groups.isEmpty {
+                    problem = .unreadable(warnings: parsed.warnings.count)
+                } else {
+                    dump = parsed
+                }
+            }
+        }
+        var inventory = merge(dump: dump, scan: scan, homes: [system.userID: system.homeDirectory],
+                              currentUserID: system.userID)
+        inventory.dumpProblem = problem
+        return inventory
+    }
+
+    /// A failure whose message mentions cancelling is the user saying no to
+    /// the password dialog.
+    static func dumpProblem(for error: Error) -> DumpProblem {
+        let text = "\(error)"
+        if text.range(of: "cancel", options: .caseInsensitive) != nil { return .cancelled }
+        return .failed(text)
     }
 }

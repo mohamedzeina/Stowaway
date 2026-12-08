@@ -8,7 +8,7 @@ import Testing
                              label: "com.example.unlisted", disabledInPlist: true)
         let inventory = Inventory.merge(dump: BTMDump.parse(try Fixtures.text("dumpbtm-27.2.txt")),
                                         scan: LaunchdScan(jobs: [job], problems: [LaunchdProblem(path: "/Library/LaunchAgents/x.plist", reason: "empty, so launchd ignores it")]))
-        return ListReport(inventory, includesDump: true)
+        return ListReport(inventory)
     }
 
     private func item(_ id: String, in report: ListReport) throws -> ListReport.Item {
@@ -33,7 +33,7 @@ import Testing
 
     @Test func stateIsUnknownWithOnlyThePlist() throws {
         let job = LaunchdJob(path: "/Library/LaunchAgents/a.plist", domain: .globalAgent, label: "a")
-        let report = ListReport(Inventory.merge(dump: nil, scan: LaunchdScan(jobs: [job])), includesDump: false)
+        let report = ListReport(Inventory.merge(dump: nil, scan: LaunchdScan(jobs: [job])))
         #expect(report.groups[0].items[0].state == "unknown")
         #expect(report.groups[0].items[0].source == "launchd")
     }
@@ -55,7 +55,7 @@ import Testing
     }
 
     @Test func textSaysWhatsMissingWithoutTheDump() {
-        let text = ListReport(Inventory(), includesDump: false).text()
+        let text = ListReport(Inventory()).text()
         #expect(text.hasPrefix("0 background items in the launchd folders."))
         #expect(text.contains("stowaway list --all"))
     }
@@ -64,7 +64,7 @@ import Testing
         let app = BTMRecord(name: "Opens", type: BTMItemType(name: "app", rawValue: 0x2),
                             disposition: BTMDisposition(names: [], rawValue: 0xb), identifier: "2.com.example.opens")
         let inventory = Inventory.merge(dump: BTMDump(groups: [BTMUserGroup(uid: 501, uuid: "", records: [app])]), scan: LaunchdScan())
-        let line = try #require(ListReport(inventory, includesDump: true).text().split(separator: "\n").first { $0.hasPrefix("  Opens") })
+        let line = try #require(ListReport(inventory).text().split(separator: "\n").first { $0.hasPrefix("  Opens") })
         #expect(columns(line) == ["Opens", "opens at login", "user", "on"])
     }
 
@@ -88,14 +88,24 @@ import Testing
     }
 
     @Test func mentionsOtherUsersItems() {
-        #expect(!ListReport(Inventory(), includesDump: true).text().contains("other user"))
-        #expect(ListReport(Inventory(otherUsersItemCount: 1), includesDump: true).text().contains("1 item of another user on this Mac isn't shown."))
-        #expect(ListReport(Inventory(otherUsersItemCount: 3), includesDump: true).text().contains("3 items of other users on this Mac aren't shown."))
+        #expect(!ListReport(Inventory(includesDump: true)).text().contains("other user"))
+        #expect(ListReport(Inventory(otherUsersItemCount: 1, includesDump: true)).text().contains("1 item of another user on this Mac isn't shown."))
+        #expect(ListReport(Inventory(otherUsersItemCount: 3, includesDump: true)).text().contains("3 items of other users on this Mac aren't shown."))
+    }
+
+    @Test func saysWhyTheFullListIsMissing() throws {
+        let inventory = Inventory(dumpProblem: .cancelled)
+        let text = ListReport(inventory).text()
+        #expect(text.hasPrefix("The full list couldn't be read: the password dialog was cancelled.\n0 background items in the launchd folders only"))
+        #expect(!text.contains("--all"))
+        let json = try ListReport(inventory).json()
+        #expect(json.contains("\"dumpProblem\" : \"the password dialog was cancelled\""))
+        #expect(json.contains("\"includesDump\" : false"))
     }
 
     @Test func mentionsUnreadableDumpLines() {
-        var inventory = Inventory()
+        var inventory = Inventory(includesDump: true)
         inventory.dumpWarnings = ["line 1: not a field: x", "line 2: not a field: y"]
-        #expect(ListReport(inventory, includesDump: true).text().contains("2 lines of the BTM dump couldn't be read"))
+        #expect(ListReport(inventory).text().contains("2 lines of the BTM dump couldn't be read"))
     }
 }

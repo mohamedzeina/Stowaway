@@ -155,16 +155,45 @@ public struct Inventory: Sendable, Equatable {
     public var launchdProblems: [LaunchdProblem]
     /// Items in other users' groups of the dump, which aren't shown (SW-15).
     public var otherUsersItemCount: Int
+    /// Whether the BTM dump was read. Without it, only the launchd
+    /// folders' jobs are listed: no items inside apps, no states.
+    public var includesDump: Bool
+    /// Why the dump was asked for but couldn't be used (SW-16).
+    public var dumpProblem: DumpProblem?
 
     public init(groups: [ItemGroup] = [], dumpWarnings: [String] = [], launchdProblems: [LaunchdProblem] = [],
-                otherUsersItemCount: Int = 0) {
+                otherUsersItemCount: Int = 0, includesDump: Bool = false, dumpProblem: DumpProblem? = nil) {
         self.groups = groups
         self.dumpWarnings = dumpWarnings
         self.launchdProblems = launchdProblems
         self.otherUsersItemCount = otherUsersItemCount
+        self.includesDump = includesDump
+        self.dumpProblem = dumpProblem
     }
 
     public var items: [BackgroundItem] { groups.flatMap(\.items) }
+}
+
+/// Why the BTM dump couldn't be used, so the list falls back to the
+/// launchd folders (SW-16).
+public enum DumpProblem: Sendable, Equatable, CustomStringConvertible {
+    /// The password dialog was cancelled.
+    case cancelled
+    /// `sfltool` couldn't be run, or failed.
+    case failed(String)
+    /// `sfltool` succeeded but printed nothing.
+    case empty
+    /// It printed something, but no records could be read from it.
+    case unreadable(warnings: Int)
+
+    public var description: String {
+        switch self {
+        case .cancelled: "the password dialog was cancelled"
+        case let .failed(reason): reason
+        case .empty: "sfltool dumpbtm printed nothing"
+        case let .unreadable(warnings): "sfltool dumpbtm printed something Stowaway couldn't read (\(warnings) unreadable line\(warnings == 1 ? "" : "s"))"
+        }
+    }
 }
 
 // MARK: - Merging
@@ -251,7 +280,8 @@ extension Inventory {
             groups: group(items, owners: owners),
             dumpWarnings: dump?.warnings ?? [],
             launchdProblems: scan.problems.filter { problemsByPath[standardized($0.path)] != nil },
-            otherUsersItemCount: otherUsersItemCount
+            otherUsersItemCount: otherUsersItemCount,
+            includesDump: dump != nil
         )
     }
 
