@@ -234,14 +234,7 @@ extension ListReport.Owner {
 
 extension ListReport.Item {
     init(_ item: BackgroundItem) {
-        let state: String
-        if let disposition = item.disposition {
-            state = !disposition.isAllowed ? "off" : disposition.isEnabled ? "on" : "disabled"
-        } else if item.job?.disabledInPlist == true {
-            state = "disabled"
-        } else {
-            state = "unknown"
-        }
+        let state = item.switchState.label
         let source = switch item.source {
         case .both: "both"
         case .btmOnly: "btm"

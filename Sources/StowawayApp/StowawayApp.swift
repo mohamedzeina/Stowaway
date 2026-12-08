@@ -8,18 +8,6 @@ struct StowawayApp: App {
         Window("Stowaway", id: "main") {
             ContentView()
         }
-    }
-}
-
-/// A placeholder until the item list (SW-30) exists.
-struct ContentView: View {
-    var body: some View {
-        VStack(spacing: 8) {
-            Text("Stowaway")
-                .font(.largeTitle.weight(.semibold))
-            Text("Version \(Stowaway.version)")
-                .foregroundStyle(.secondary)
-        }
-        .frame(minWidth: 480, minHeight: 320)
+        .defaultSize(width: 780, height: 680)
     }
 }

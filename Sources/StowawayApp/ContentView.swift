@@ -1,0 +1,258 @@
+import AppKit
+import StowawayCore
+import SwiftUI
+
+/// The main window (SW-30): every background item, grouped by owner as in
+/// System Settings, with what each does and badges for what stands out.
+struct ContentView: View {
+    @State private var model = AppModel()
+    @State private var confirmingEverything = false
+
+    var body: some View {
+        Group {
+            if let inventory = model.inventory {
+                ItemList(inventory: inventory, showEverything: { confirmingEverything = true })
+            } else {
+                ProgressView("Reading background items…")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .frame(minWidth: 560, minHeight: 420)
+        .toolbar {
+            ToolbarItemGroup {
+                if model.isReading { ProgressView().controlSize(.small) }
+                Button {
+                    Task { await model.read() }
+                } label: {
+                    Label("Reload", systemImage: "arrow.clockwise")
+                }
+                .help("Read the list again")
+                .keyboardShortcut("r")
+                .disabled(model.isReading)
+            }
+        }
+        .alert("Show everything?", isPresented: $confirmingEverything) {
+            Button("Continue") { Task { await model.read(everything: true) } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("""
+                To read the full list, macOS asks for an administrator password. Its dialog says \
+                “sfltool” wants to make changes: that's the system tool Stowaway asks for the list. \
+                Stowaway only reads; it doesn't change anything.
+                """)
+        }
+        .task { await model.read() }
+    }
+}
+
+struct ItemList: View {
+    let inventory: Inventory
+    let showEverything: () -> Void
+
+    var body: some View {
+        List {
+            Section {
+                StatusBanner(inventory: inventory, showEverything: showEverything)
+            }
+            ForEach(Array(inventory.groups.enumerated()), id: \.offset) { _, group in
+                Section {
+                    ForEach(group.items) { item in
+                        ItemRow(item: item)
+                    }
+                } header: {
+                    GroupHeader(group: group)
+                }
+            }
+            if !inventory.launchdProblems.isEmpty {
+                Section("Files launchd ignores") {
+                    ForEach(inventory.launchdProblems, id: \.path) { problem in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text((problem.path as NSString).lastPathComponent)
+                            Text("\(problem.reason). \(problem.path)")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+            }
+        }
+        .overlay {
+            if inventory.items.isEmpty && inventory.launchdProblems.isEmpty {
+                ContentUnavailableView("No background items", systemImage: "checkmark.circle",
+                                       description: Text("Nothing on this Mac starts or runs in the background."))
+            }
+        }
+    }
+}
+
+struct StatusBanner: View {
+    let inventory: Inventory
+    let showEverything: () -> Void
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: inventory.dumpProblem != nil ? "exclamationmark.triangle" : "info.circle")
+                .foregroundStyle(inventory.dumpProblem != nil ? .orange : .secondary)
+            Text(inventory.statusLine)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            if !inventory.includesDump {
+                Button("Show Everything…", action: showEverything)
+                    .help("Read the full list, as System Settings shows it. macOS asks for an administrator password.")
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+struct GroupHeader: View {
+    let group: ItemGroup
+
+    var body: some View {
+        HStack(spacing: 8) {
+            OwnerIcon(owner: group.owner)
+            Text(group.title)
+                .font(.headline)
+                .foregroundStyle(.primary)
+            if let subtitle = group.subtitle {
+                Text(subtitle)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The owner app's own icon, or a symbol for developers and unknown owners.
+struct OwnerIcon: View {
+    let owner: ItemOwner?
+
+    var body: some View {
+        Group {
+            if let path = owner?.appPath, FileManager.default.fileExists(atPath: path) {
+                Image(nsImage: NSWorkspace.shared.icon(forFile: path))
+                    .resizable()
+            } else {
+                Image(systemName: symbol)
+                    .resizable()
+                    .scaledToFit()
+                    .padding(3)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: 22, height: 22)
+        .accessibilityHidden(true)
+    }
+
+    private var symbol: String {
+        switch owner?.kind {
+        case .app?: "questionmark.app.dashed"   // its app is gone
+        case .developer?, .unidentifiedDeveloper?: "person.crop.square"
+        case nil: "questionmark.square.dashed"
+        }
+    }
+}
+
+struct ItemRow: View {
+    let item: BackgroundItem
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(item.name)
+                        .fontWeight(.medium)
+                    Text(item.kind.displayName)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    RunningLabel(state: item.runState)
+                }
+                Text(item.summary)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let known = item.known {
+                    Text("\(known.item.name): \(known.item.does)")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if !item.badges.isEmpty {
+                    HStack(spacing: 6) {
+                        ForEach(item.badges, id: \.self) { BadgeView(badge: $0) }
+                    }
+                }
+            }
+            Spacer(minLength: 8)
+            SwitchLabel(state: item.switchState)
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct RunningLabel: View {
+    let state: RunState?
+
+    var body: some View {
+        switch state {
+        case .running?:
+            Label("Running", systemImage: "circle.fill")
+                .labelStyle(DotLabelStyle(color: .green))
+        case .notRunning?, .notLoaded?:
+            Text(state == .notLoaded ? "Not loaded" : "Not running")
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+        case nil:
+            EmptyView()
+        }
+    }
+}
+
+/// A small coloured dot before the text, like System Settings' "Running in background".
+struct DotLabelStyle: LabelStyle {
+    let color: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) {
+            Circle().fill(color).frame(width: 7, height: 7)
+            configuration.title.font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+struct SwitchLabel: View {
+    let state: SwitchState
+
+    var body: some View {
+        switch state {
+        case .on:
+            Text("On").foregroundStyle(.secondary)
+        case .off:
+            Text("Off").foregroundStyle(.orange)
+                .help("Switched off in System Settings")
+        case .disabled:
+            Text("Disabled").foregroundStyle(.secondary)
+        case .unknown:
+            EmptyView()
+        }
+    }
+}
+
+struct BadgeView: View {
+    let badge: ItemBadge
+
+    var body: some View {
+        Text(badge.label)
+            .font(.caption.weight(.medium))
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .foregroundStyle(badge.isWarning ? Color.orange : Color.secondary)
+            .background(Capsule().fill((badge.isWarning ? Color.orange : Color.secondary).opacity(0.15)))
+            .help(badge.explanation)
+            .accessibilityLabel("\(badge.label): \(badge.explanation)")
+    }
+}

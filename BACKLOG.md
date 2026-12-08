@@ -6,7 +6,7 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done
 
 ## Now / next / later
 
-- **Now:** M0, M1 and M2 are done: `stowaway list` reads every background item as System Settings shows it, and explains each one: its owner (SW-20), signer (SW-21), whether it's left behind (SW-22), what it does (SW-23), whether it's running (SW-24) and, for common ones, a sourced note (SW-25). Next is M3, the window app.
+- **Now:** M0, M1 and M2 are done: `stowaway list` reads every background item as System Settings shows it, and explains each one: its owner (SW-20), signer (SW-21), whether it's left behind (SW-22), what it does (SW-23), whether it's running (SW-24) and, for common ones, a sourced note (SW-25). M3 has begun: the main window lists everything (SW-30).
 - **Next:** M3, the app.
 - **Later:** M3 app, M4 safe removal, M5 watching, M6 release.
 
@@ -133,7 +133,10 @@ Done when every item answers "whose is this, is it still needed, and what does i
 
 Done when the app can replace the Login Items & Extensions pane for understanding what's on your Mac.
 
-- [ ] **SW-30 Main window.** Items grouped by owner, with icon, name, kind, state and badges (orphan, unsigned, runs as admin).
+- [~] **SW-30 Main window.** Items grouped by owner, with icon, name, kind, state and badges (orphan, unsigned, runs as admin).
+  - *So far:* `ContentView.swift` and `AppModel.swift` in `StowawayApp`. The window opens with the list that needs no password and a line saying what's missing; "Show Everything…" first explains that macOS will ask for the password in a dialog naming `sfltool`, and that Stowaway only reads (SW-17), then reads the full list off the main thread. A cancelled dialog falls back to the folders and says so (SW-16). Groups have the owner app's own icon, its name and "App", "Developer" or "(guessed)"; rows the item's name, plain kind, running dot, plain-language summary (SW-23), known-item note (SW-25), On/Off, and badges: Left behind, Unexpected signer, Unsigned, Ad hoc, Runs as root, each with a tooltip. Files launchd ignores are listed at the end. Reload with ⌘R. The row facts (`badges`, `switchState`, group `title` and `subtitle`, `statusLine`, `Kind.displayName`) are in `StowawayCore/ItemDisplay.swift`, shared with `stowaway list`; 7 tests (`ItemDisplayTests`).
+  - *Checked by hand:* opened the bundled app on this Mac and looked at a screenshot of its window: the 19 folder jobs grouped under Cloudflare WARP, Docker and the rest with their app icons, running dots matching `launchctl`.
+  - *Still to check:* Mohamed tries "Show Everything…" (password, then Cancel once) and looks over the full list.
 - [ ] **SW-31 Detail pane.** Everything known about the selected item: files, signer, plist keys, last used, raw BTM record.
 - [ ] **SW-32 Search and filters.** Orphans only, unsigned only, enabled only, system-wide only.
 - [ ] **SW-33 Actions that don't change anything.** Reveal in Finder, copy path, open the System Settings pane.
