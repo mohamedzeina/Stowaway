@@ -39,6 +39,8 @@ public struct ListReport: Sendable, Equatable, Codable {
         public var missing: [Missing]
         /// Who signed it, if that could be read (SW-21).
         public var signer: Signer?
+        /// What it does, in plain words (SW-23).
+        public var summary: String
     }
 
     public struct Signer: Sendable, Equatable, Codable {
@@ -144,6 +146,7 @@ public struct ListReport: Sendable, Equatable, Codable {
                 }
                 while line.hasSuffix(" ") { line.removeLast() }
                 lines.append(line)
+                lines.append("      " + item.summary)
             }
         }
         if !launchdProblems.isEmpty {
@@ -238,7 +241,8 @@ extension ListReport.Item {
                       }
                       return ListReport.Signer(kind: kind, team: signature.teamIdentifier, developer: signature.developerName,
                                                certificate: signature.certificateName)
-                  })
+                  },
+                  summary: item.summary)
     }
 }
 

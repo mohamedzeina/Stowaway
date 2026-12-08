@@ -6,7 +6,7 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done
 
 ## Now / next / later
 
-- **Now:** M0 and M1 are done: `stowaway list` reads every background item, matches System Settings (SW-14), says who each runs for (SW-15) and falls back to the launchd folders without the password (SW-16). M2 has begun: owners are named and guessed (SW-20) orphans flagged (SW-22) and signers read (SW-21); next are plain-language kinds (SW-23) and running now / last used (SW-24).
+- **Now:** M0 and M1 are done: `stowaway list` reads every background item, matches System Settings (SW-14), says who each runs for (SW-15) and falls back to the launchd folders without the password (SW-16). M2 has begun: owners are named and guessed (SW-20) orphans flagged (SW-22) and signers read (SW-21) and each item described in plain words (SW-23); next is running now / last used (SW-24), then known items (SW-25).
 - **Next:** M2, explaining each item.
 - **Later:** M3 app, M4 safe removal, M5 watching, M6 release.
 
@@ -117,7 +117,9 @@ Done when every item answers "whose is this, is it still needed, and what does i
 - [x] **SW-22 Orphans.** Flag items whose app was deleted or whose executable no longer exists. These are the main thing people want to clean up.
   - *Done:* `Inventory.findingOrphans(exists:)` fills `BackgroundItem.missingFiles` (`MissingFile`: the owner `app`, the `program`, the BTM record's `plist`, or the `bundle`); `isOrphan` when any is missing. Pure: it's given the check, `System.fileExists` in `Inventory.read`. A file inside a missing app isn't listed again; relative paths and bare command names (`sh`) aren't checked; an unreadable plist stays a `plistProblem`. `stowaway list` ends the line with "← left behind: app gone (…)"; `--json` has `missing`. 11 tests (`OrphanTests`).
   - *Checked by hand on this Mac:* with the saved dump, exactly one orphan: Steam, opening at login from `~/.Trash/Steam.app`, which has been emptied. None of the 19 folder jobs is one. The two empty Google plists aren't items (no record points to them); they're listed as files launchd ignores (SW-11).
-- [ ] **SW-23 Plain-language kind.** "Starts when you log in", "Runs all the time, for every user, with admin rights" (daemon), "Checks for updates on a schedule", "Spotlight plug-in", derived from the type and plist keys.
+- [x] **SW-23 Plain-language kind.** "Starts when you log in", "Runs all the time, for every user, with admin rights" (daemon), "Checks for updates on a schedule", "Spotlight plug-in", derived from the type and plist keys.
+  - *Done:* `BackgroundItem.summary` in `ItemSummary.swift`, pure: when it runs (at login or startup, keeps running, restarted when needed, every N hours, on a schedule, when files change, when another program asks via `MachServices`/`Sockets`/`LaunchEvents`, or not by itself) and for whom (you, every user, as root for the whole Mac), plus "Its plist switches it off" and "Its name suggests it checks for updates". Plug-ins, login items, apps that open at login and background app refresh get a sentence each. `stowaway list` prints it under each item; `--json` has `summary`. 8 tests (`ItemSummaryTests`).
+  - *Checked by hand:* read through `stowaway list` on this Mac; e.g. Cloudflare WARP "Starts when the Mac starts up and keeps running, as root for the whole Mac", Usage's updater "Runs every 6 hours, for you. Its name suggests it checks for updates", TeamViewer's helper "Starts when another program asks for it".
 - [ ] **SW-24 Last used** and whether it's running now (`launchctl print`).
 - [ ] **SW-25 Known items.** A small, curated list of common items (Google Updater, Zoom updater, Adobe, Microsoft AutoUpdate) with one line on what each does and whether it's safe to remove. Sourced and dated, kept in a JSON file.
 
