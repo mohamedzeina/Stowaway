@@ -167,7 +167,7 @@ Done when the user can remove an unwanted item and get it back if something brea
   - *Checked by hand:* `preview.png` shows all six appearances; `check-app.sh` passes.
 - [x] **SW-40 How to get admin rights** (decision). An admin password prompt for each removal (free, works with ad-hoc signing) or a privileged helper (needs the paid Developer Program).
   - *Decision (2026-12-08):* the free password prompt, matching Steadio's free, ad-hoc signed releases. Only system-wide removals (SW-43) ask for it; user-level changes never do. Reading the full list needs a password too, but through `sfltool`'s own dialog (SW-17).
-- [~] **SW-41 Switch an item off** without removing anything: `launchctl bootout` and `disable`. Fully reversible.
+- [x] **SW-41 Switch an item off** without removing anything: `launchctl bootout` and `disable`. Fully reversible.
   - *So far:* `SwitchPlan` (`StowawayCore/Switching.swift`).
     - **Off:** `bootout <domain>/<label>`, skipped when the job isn't loaded, then `disable`.
     - **On:** `enable`, then `bootstrap <domain> <plist>` when it isn't loaded.
@@ -178,7 +178,7 @@ Done when the user can remove an unwanted item and get it back if something brea
     - **Window:** a Switch Off… / Switch On… button in the detail pane and the context menu, with a confirmation that says what will happen. Copy and Settings moved into a "…" menu.
     - 13 tests (`SwitchingTests`), all against `FakeSystem`. One runs the administrator script through a real `sh` with a stand-in for launchctl. Nothing was switched on this Mac.
   - *Checked by Mohamed (2026-12-09):* switching off Usage's Helper Updater (an agent) worked: launchd lists it as disabled and not loaded, its plist is untouched, and the row shows Off. **System Settings' switch doesn't follow:** Usage stayed on under Allow in the Background. It's one switch for the whole app, which still runs Usage Helper. The confirmation now says so.
-  - *Still to check:* switching it back on, and a daemon (XQuartz's Privileged Startx) with the password prompt, including Cancel.
+  - *Also checked by Mohamed:* switching Helper Updater back on, and XQuartz's Privileged Startx (a daemon) off and on with the password prompt, including Cancel. Afterwards launchd lists both as enabled and loaded, as they were.
 - [~] **SW-42 Remove a user item.** Stop it, then move its plist to Stowaway's own "Removed" folder (never delete).
   - *So far:* `RemovalPlan` (`StowawayCore/Removal.swift`).
     - **Only the user's own agents** (`~/Library/LaunchAgents`). Items for the whole Mac wait for SW-43, and Apple's are refused.
