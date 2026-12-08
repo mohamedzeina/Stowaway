@@ -113,7 +113,7 @@ Done when the app can replace the Login Items & Extensions pane for understandin
 Done when the user can remove an unwanted item and get it back if something breaks.
 
 - [x] **SW-40 How to get admin rights** (decision). An admin password prompt for each removal (free, works with ad-hoc signing) or a privileged helper (needs the paid Developer Program).
-  - *Decision (2026-12-08):* the free password prompt, matching Steadio's free, ad-hoc signed releases. Only system-wide removals (SW-43) ask; reading and user-level changes never do.
+  - *Decision (2026-12-08):* the free password prompt, matching Steadio's free, ad-hoc signed releases. Only system-wide removals (SW-43) ask for it; user-level changes never do. Reading the full list needs a password too, but through `sfltool`'s own dialog (SW-17).
 - [ ] **SW-41 Switch an item off** without removing anything: `launchctl bootout` and `disable`, the same effect as the System Settings toggle. Fully reversible.
 - [ ] **SW-42 Remove a user item.** Stop it, then move its plist to Stowaway's own "Removed" folder (never delete).
 - [ ] **SW-43 Remove a system-wide item** with the admin prompt from SW-40.
@@ -133,7 +133,7 @@ Done when the user can remove an unwanted item and get it back if something brea
 
 - [ ] **SW-60 README:** screenshot, install steps, privacy (what it reads, that it sends nothing), how it compares with Lingon, LaunchControl, CleanMyMac and KnockKnock.
 - [ ] **SW-61 License.** MIT, like Steadio.
-- [ ] **SW-62 DMG and GitHub Releases.** Same scripts as Steadio: universal, ad-hoc signed. Before the first release, have someone on macOS 14 or 15 run `sfltool dumpbtm` without `sudo` (SW-05).
+- [ ] **SW-62 DMG and GitHub Releases.** Same scripts as Steadio: universal, ad-hoc signed. Before the first release, have someone on macOS 14 or 15 run `sfltool dumpbtm` and the app once (SW-05, SW-17).
 - [ ] **SW-63 Auto-updates** with Sparkle.
 - [ ] **SW-64 Homebrew cask** in the repo's own tap.
 - [ ] **SW-65 Website** on GitHub Pages.

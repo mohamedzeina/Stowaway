@@ -7,6 +7,7 @@ Stowaway is a macOS app that shows what runs in the background on a Mac (the ite
 - **Commits:** small and meaningful, one logical step each, conventional style (`feat(core): …`, `fix: …`, `docs: …`, `build: …`), referencing the backlog item (`(SW-12)`). **No `Co-Authored-By` lines.** Tick the item in `BACKLOG.md` in the same commit. Push when a feature or milestone is done.
 - **Every feature comes with tests, in the same commit.** New logic in `StowawayCore` gets Swift Testing tests that cover the normal case and the awkward ones (missing fields, unknown values, empty input). Code that has to touch the real system (running `sfltool`, reading `/Library`, removing files) sits behind the `System` protocol so the logic can be tested with the fake and fixtures. Code that can't be unit-tested (SwiftUI views, the live system calls themselves) is checked by hand, and the backlog item says how it was checked. A backlog item isn't ticked until its tests pass.
 - **Every commit builds and passes its tests** (`swift build`, `swift test`).
+- **Don't run `sfltool dumpbtm` without telling the user first:** it pops up a password dialog on their screen and blocks until it's answered. Use the fixture, or a dump the user made, for development. To check the parser on a real dump: `STOWAWAY_REAL_DUMP=<file> swift test --filter readsARealDump`.
 - **Never change the user's background items while developing.** Reading (`sfltool dumpbtm`, the launchd folders) is fine. Switching off, moving or removing a real item, and `sfltool resetbtm` above all, only happens with the user's say-so, on an item they name. Test removal against fixtures and temporary folders.
 
 ## Architecture
@@ -18,6 +19,6 @@ Stowaway is a macOS app that shows what runs in the background on a Mac (the ite
 
 ## Facts learned
 
-- `sfltool dumpbtm` runs without admin rights on macOS 27.2 and prints records grouped by user ID (`-2`, `0` and the user's own). The format is described in `BACKLOG.md` under "What the data looks like".
+- `sfltool dumpbtm` **needs an admin password** on macOS 27.2: it opens the system authorization dialog and waits, unless a password was typed in the last few minutes (which once made it look like it needed none). It prints records grouped by user ID (`-2`, `0` and the user's own); the format is in `BACKLOG.md` under "What the data looks like". `BTMDump.parse` reads it (SW-10).
 - The minimum is macOS 14 (SW-05), set in `Package.swift` and `scripts/Info.plist`; `check-app.sh` fails if they disagree.
 - Removal of system-wide items will use an admin password prompt, not a privileged helper (SW-40).
