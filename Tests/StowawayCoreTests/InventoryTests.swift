@@ -316,6 +316,7 @@ import Testing
         let inventory = Inventory.merge(dump: dump, scan: scan, homes: [Int(getuid()): NSHomeDirectory()],
                                         currentUserID: Int(getuid()), apps: AppCatalog(LiveSystem()))
             .findingOrphans(exists: { FileManager.default.fileExists(atPath: $0) })
+            .readingSignatures { LiveSystem().signature(atPath: $0) }
         // No path is left with the dump's /Users/<user ID>.
         let paths = inventory.items.flatMap { [$0.plistPath, $0.bundlePath, $0.executablePath].compactMap { $0 } }
         #expect(!paths.contains { $0.hasPrefix("/Users/\(getuid())/") })
@@ -328,6 +329,9 @@ import Testing
         print("groups: " + inventory.groups.map { $0.owner?.name ?? "(no known owner)" }.joined(separator: " · "))
         for item in inventory.items where item.source == .launchdOnly {
             print("not in the dump: \(item.name)")
+        }
+        for item in inventory.items {
+            print("signer: \(item.name): \(item.signature.map { "\($0.kind) \($0.developerName ?? "")" } ?? "-")")
         }
         for item in inventory.items where item.isOrphan {
             print("left behind: \(item.name): \(item.missingFiles.map { "\($0.kind) \($0.path)" })")

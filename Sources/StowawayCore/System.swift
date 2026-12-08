@@ -31,6 +31,9 @@ public protocol System: Sendable {
     func appInfo(atPath path: String) -> AppInfo?
     /// The apps in the Applications folders (SW-20).
     func installedApps() -> [AppInfo]
+    /// Who signed the program or bundle at `path` (SW-21); `nil` if it
+    /// can't be read.
+    func signature(atPath path: String) -> Signature?
 }
 
 public enum SystemError: Error, Equatable, CustomStringConvertible {
@@ -170,7 +173,9 @@ extension Inventory {
         var inventory = merge(dump: dump, scan: scan, homes: [system.userID: system.homeDirectory],
                               currentUserID: system.userID, apps: AppCatalog(system))
         inventory.dumpProblem = problem
-        return inventory.findingOrphans(exists: { system.fileExists(atPath: $0) })
+        return inventory
+            .findingOrphans(exists: { system.fileExists(atPath: $0) })
+            .readingSignatures { system.signature(atPath: $0) }
     }
 
     /// A failure whose message mentions cancelling is the user saying no to

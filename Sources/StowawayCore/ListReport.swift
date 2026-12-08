@@ -37,6 +37,30 @@ public struct ListReport: Sendable, Equatable, Codable {
         /// Files it needs that aren't there: `app`, `program`, `plist` or
         /// `bundle`, with the path (SW-22).
         public var missing: [Missing]
+        /// Who signed it, if that could be read (SW-21).
+        public var signer: Signer?
+    }
+
+    public struct Signer: Sendable, Equatable, Codable {
+        /// `apple`, `app store`, `developer id`, `other certificate`,
+        /// `ad hoc`, `unsigned` or `unreadable` (only root can read the file).
+        public var kind: String
+        public var team: String?
+        public var developer: String?
+        public var certificate: String?
+
+        /// For the text: who stands behind it, in a few words.
+        var label: String {
+            switch kind {
+            case "apple": "Apple"
+            case "developer id": developer ?? team ?? kind
+            // Apple signs these for the developer, so the certificate doesn't name them.
+            case "app store": developer ?? "App Store"
+            case "other certificate": developer ?? certificate ?? team ?? kind
+            case "unreadable": "can't read (admin only)"
+            default: kind
+            }
+        }
     }
 
     public struct Missing: Sendable, Equatable, Codable {
@@ -102,6 +126,7 @@ public struct ListReport: Sendable, Equatable, Codable {
         let nameWidth = min(36, groups.flatMap(\.items).map(\.name.count).max() ?? 0)
         let kindWidth = groups.flatMap(\.items).map { kindLabel($0).count }.max() ?? 0
         let scopeWidth = groups.flatMap(\.items).map(\.scope.count).max() ?? 0
+        let signerWidth = groups.flatMap(\.items).map { signerLabel($0).count }.max() ?? 0
         for group in groups {
             lines.append("")
             if let owner = group.owner {
@@ -112,7 +137,7 @@ public struct ListReport: Sendable, Equatable, Codable {
             }
             for item in group.items {
                 let file = item.plist ?? item.bundle ?? item.executable ?? ""
-                var line = "  " + pad(item.name, nameWidth) + "  " + pad(kindLabel(item), kindWidth) + "  " + pad(item.scope, scopeWidth) + "  " + pad(item.state, 8) + "  " + file
+                var line = "  " + pad(item.name, nameWidth) + "  " + pad(kindLabel(item), kindWidth) + "  " + pad(item.scope, scopeWidth) + "  " + pad(item.state, 8) + "  " + pad(signerLabel(item), signerWidth) + "  " + file
                 if let problem = item.problem { line += " (\(problem))" }
                 if !item.missing.isEmpty {
                     line += "  ← left behind: " + item.missing.map { "\($0.kind) gone (\($0.path))" }.joined(separator: ", ")
@@ -137,6 +162,12 @@ public struct ListReport: Sendable, Equatable, Codable {
             lines.append("\(dumpWarnings.count) line\(dumpWarnings.count == 1 ? "" : "s") of the BTM dump couldn't be read; see --json.")
         }
         return lines.joined(separator: "\n") + "\n"
+    }
+
+    /// At most 30 characters, so the paths stay on screen.
+    private func signerLabel(_ item: Item) -> String {
+        guard let label = item.signer?.label else { return "-" }
+        return label.count > 30 ? String(label.prefix(29)) + "…" : label
     }
 
     private func kindLabel(_ item: Item) -> String {
@@ -194,6 +225,19 @@ extension ListReport.Item {
                       case .bundle: "bundle"
                       }
                       return ListReport.Missing(kind: kind, path: missing.path)
+                  },
+                  signer: item.signature.map { signature in
+                      let kind = switch signature.kind {
+                      case .apple: "apple"
+                      case .appStore: "app store"
+                      case .developerID: "developer id"
+                      case .otherCertificate: "other certificate"
+                      case .adHoc: "ad hoc"
+                      case .unsigned: "unsigned"
+                      case .unreadable: "unreadable"
+                      }
+                      return ListReport.Signer(kind: kind, team: signature.teamIdentifier, developer: signature.developerName,
+                                               certificate: signature.certificateName)
                   })
     }
 }

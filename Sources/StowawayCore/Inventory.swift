@@ -45,6 +45,9 @@ public struct BackgroundItem: Sendable, Equatable, Identifiable {
     /// Files it needs that aren't there (SW-22); empty until
     /// `Inventory.findingOrphans` has looked.
     public var missingFiles: [MissingFile] = []
+    /// Who signed `signedPath` (SW-21); `nil` until
+    /// `Inventory.readingSignatures` has looked, or if it couldn't be read.
+    public var signature: Signature?
 
     public init(id: String, name: String, kind: BTMItemType.Kind, isLegacy: Bool, uids: [Int] = [],
                 record: BTMRecord? = nil, job: LaunchdJob? = nil, plistPath: String? = nil,
