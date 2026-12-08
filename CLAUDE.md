@@ -4,8 +4,8 @@ Stowaway is a macOS app that shows what runs in the background on a Mac (the ite
 
 ## Where we left off (2026-12-09, end of session)
 
-- **Done:** M0 foundation (SW-01 to SW-05: package, tests, CI, app bundle, macOS 14 minimum). M1 so far: SW-10 parses `sfltool dumpbtm`, SW-11 reads the launchd folders, SW-12 merges them into `Inventory` (grouped `BackgroundItem`s). SW-34, the porthole icon, is in. SW-40 decided: removal of system-wide items uses an admin password prompt. 64 tests pass.
-- **Next:** SW-13 (the `System` protocol and fake), then SW-14 (`stowaway list`). SW-14's acceptance check should confirm that enabled app records with no children are System Settings' "Open at Login" apps (SW-12 assumes so).
+- **Done:** M0 foundation (SW-01 to SW-05: package, tests, CI, app bundle, macOS 14 minimum). M1 so far: SW-10 parses `sfltool dumpbtm`, SW-11 reads the launchd folders, SW-12 merges them into `Inventory` (grouped `BackgroundItem`s), SW-13 puts the Mac behind the `System` protocol (`FakeSystem` in the tests). SW-34, the porthole icon, is in. SW-40 decided: removal of system-wide items uses an admin password prompt. 76 tests pass.
+- **Next:** SW-14 (`stowaway list`), the first real run of `LiveSystem.dumpBTM()`: tell Mohamed before it opens the password dialog. SW-14's acceptance check should confirm that enabled app records with no children are System Settings' "Open at Login" apps (SW-12 assumes so).
 - **Open decision for Mohamed:** SW-17, when the app asks for the password that `sfltool dumpbtm` needs. Recommended: open with the launchd-folder list straight away and offer "Show everything" to run the dump on request, rather than asking on every launch.
 - **CI:** GitHub's macOS runners queued for a long time on 2026-12-08 and 2026-12-09; each push cancelled the waiting run. The last run that actually ran (`26af10d`) passed. Check the latest one at https://github.com/mohamedzeina/Stowaway/actions; everything passes locally.
 - **Found on this Mac, not committed:** 80 BTM records; 19 launchd jobs; two empty `<dict/>` plists from Google's old updater in `~/Library/LaunchAgents` (a real-world example for SW-22).

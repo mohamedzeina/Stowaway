@@ -172,15 +172,15 @@ extension LaunchdScan {
     /// user's own LaunchAgents folder often doesn't exist); a file that
     /// can't be read is a problem, never a failed scan. Needs no admin
     /// rights: these folders are readable by everyone.
-    public static func scan(_ folders: [LaunchdFolder], fileManager: FileManager = .default) -> LaunchdScan {
+    public static func scan(_ folders: [LaunchdFolder], system: System = LiveSystem()) -> LaunchdScan {
         var scan = LaunchdScan()
         for folder in folders {
-            guard let names = try? fileManager.contentsOfDirectory(atPath: folder.path) else { continue }
+            guard let names = try? system.contentsOfDirectory(atPath: folder.path) else { continue }
             for name in names.sorted() where name.hasSuffix(".plist") && !name.hasPrefix(".") {
                 let path = (folder.path as NSString).appendingPathComponent(name)
-                let link = try? fileManager.destinationOfSymbolicLink(atPath: path)
-                guard let data = fileManager.contents(atPath: path) else {
-                    let reason = link != nil && !fileManager.fileExists(atPath: path)
+                let link = system.destinationOfSymbolicLink(atPath: path)
+                guard let data = system.contents(atPath: path) else {
+                    let reason = link != nil && !system.fileExists(atPath: path)
                         ? "a link to a file that no longer exists (\(link!))"
                         : "couldn't be read"
                     scan.problems.append(LaunchdProblem(path: path, reason: reason))

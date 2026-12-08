@@ -1,0 +1,115 @@
+import AppKit
+import Foundation
+
+/// Everything Stowaway asks of the Mac it runs on (SW-13). The logic only
+/// talks to this, so tests can hand it a `FakeSystem` instead of a real Mac.
+/// Reading only, for now; removal (M4) will add to it.
+public protocol System: Sendable {
+    /// The user's home folder, for `~/Library/LaunchAgents`.
+    var homeDirectory: String { get }
+
+    /// The output of `sfltool dumpbtm`. On a real Mac this shows the
+    /// system's admin password dialog and waits for it (SW-17), so only
+    /// call it when the user asked for the full list.
+    func dumpBTM() throws -> String
+
+    /// The names in a folder; throws if it doesn't exist or can't be read.
+    func contentsOfDirectory(atPath path: String) throws -> [String]
+    /// A file's contents, following links; `nil` if it can't be read.
+    func contents(atPath path: String) -> Data?
+    /// Where a symbolic link points; `nil` if `path` isn't a link.
+    func destinationOfSymbolicLink(atPath path: String) -> String?
+    /// Whether a file exists, following links.
+    func fileExists(atPath path: String) -> Bool
+
+    /// The path of the installed app with this bundle identifier, if any.
+    func applicationPath(forBundleIdentifier bundleIdentifier: String) -> String?
+}
+
+public enum SystemError: Error, Equatable, CustomStringConvertible {
+    /// The command couldn't be started at all.
+    case couldNotRun(String, reason: String)
+    /// The command ran and exited with a non-zero status.
+    case failed(String, status: Int32, message: String)
+
+    public var description: String {
+        switch self {
+        case let .couldNotRun(command, reason): "couldn't run \(command): \(reason)"
+        case let .failed(command, status, message):
+            "\(command) failed (exit status \(status))" + (message.isEmpty ? "" : ": \(message)")
+        }
+    }
+}
+
+/// The real Mac.
+public struct LiveSystem: System {
+    public init() {}
+
+    public var homeDirectory: String { NSHomeDirectory() }
+
+    public func dumpBTM() throws -> String {
+        try Self.run("/usr/bin/sfltool", ["dumpbtm"])
+    }
+
+    public func contentsOfDirectory(atPath path: String) throws -> [String] {
+        try FileManager.default.contentsOfDirectory(atPath: path)
+    }
+
+    public func contents(atPath path: String) -> Data? {
+        FileManager.default.contents(atPath: path)
+    }
+
+    public func destinationOfSymbolicLink(atPath path: String) -> String? {
+        try? FileManager.default.destinationOfSymbolicLink(atPath: path)
+    }
+
+    public func fileExists(atPath path: String) -> Bool {
+        FileManager.default.fileExists(atPath: path)
+    }
+
+    public func applicationPath(forBundleIdentifier bundleIdentifier: String) -> String? {
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier)?.path
+    }
+
+    /// Run a program and return what it printed. What it prints to standard
+    /// error goes to a temporary file, so neither pipe can fill up and stall it.
+    static func run(_ executable: String, _ arguments: [String]) throws -> String {
+        let command = ([executable] + arguments).joined(separator: " ")
+        let errorFile = FileManager.default.temporaryDirectory.appendingPathComponent("stowaway-\(UUID().uuidString).err")
+        FileManager.default.createFile(atPath: errorFile.path, contents: nil)
+        defer { try? FileManager.default.removeItem(at: errorFile) }
+
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: executable)
+        process.arguments = arguments
+        let output = Pipe()
+        process.standardOutput = output
+        process.standardError = try FileHandle(forWritingTo: errorFile)
+        process.standardInput = FileHandle.nullDevice
+        do {
+            try process.run()
+        } catch {
+            throw SystemError.couldNotRun(command, reason: error.localizedDescription)
+        }
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else {
+            let message = (try? String(contentsOf: errorFile, encoding: .utf8)) ?? ""
+            throw SystemError.failed(command, status: process.terminationStatus,
+                                     message: message.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+        return String(decoding: data, as: UTF8.self)
+    }
+}
+
+extension Inventory {
+    /// Read everything from `system` and merge it. The launchd folders are
+    /// always read (no password); the dump only when `includingDump` is
+    /// set, since it asks for an admin password (SW-17). A failed dump
+    /// throws, for now; SW-16 will fall back to the folders instead.
+    public static func read(from system: System, includingDump: Bool) throws -> Inventory {
+        let scan = LaunchdScan.scan(LaunchdFolder.standard(home: system.homeDirectory), system: system)
+        let dump = includingDump ? BTMDump.parse(try system.dumpBTM()) : nil
+        return merge(dump: dump, scan: scan)
+    }
+}
