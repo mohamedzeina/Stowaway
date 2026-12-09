@@ -21,7 +21,7 @@ struct ContentView: View {
     private func restore(_ entry: RemovedItem) {
         Task {
             switch await model.restore(entry) {
-            case .done: break
+            case .done, .cancelled: break
             case let .backButNotLoaded(message), let .failed(message): changeProblem = message
             }
         }

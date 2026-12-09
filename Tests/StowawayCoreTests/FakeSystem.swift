@@ -136,11 +136,16 @@ final class FakeSystem: System, @unchecked Sendable {
         }
     }
 
+    /// What the "root" script does to the fake's files, when a test wants
+    /// its effect: called after a successful prompt, outside the lock.
+    var onAdministrator: ((FakeSystem, String) throws -> Void)?
+
     func runAsAdministrator(_ script: String) throws {
         try locked {
             adminScripts.append(script)
             try adminResult.get()
         }
+        try onAdministrator?(self, script)
     }
 
     private var restricted: Set<String> = []

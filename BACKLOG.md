@@ -186,14 +186,21 @@ Done when the user can remove an unwanted item and get it back if something brea
   - *Also checked by Mohamed:* switching Helper Updater back on, and XQuartz's Privileged Startx (a daemon) off and on with the password prompt, including Cancel. Afterwards launchd lists both as enabled and loaded, as they were.
 - [~] **SW-42 Remove a user item.** Stop it, then move its plist to Stowaway's own "Removed" folder (never delete).
   - *So far:* `RemovalPlan` (`StowawayCore/Removal.swift`).
-    - **Only the user's own agents** (`~/Library/LaunchAgents`). Items for the whole Mac wait for SW-43, and Apple's are refused.
+    - **The user's own agents** (`~/Library/LaunchAgents`) move as the user; items for the whole Mac move as root (SW-43). Apple's are refused (SW-44).
     - **Steps:** `bootout gui/<uid>/<label>` (skipped when it isn't loaded, and fine if it's already gone), then the plist moves into a new entry in `~/Library/Application Support/Stowaway/Removed/<date> <label>/`, beside a "Removed by Stowaway.json" note: label, title, original path, domain and date.
     - **Failures:** if the stop fails nothing moves. If the move fails, it says the item was left stopped. A linked plist moves as the link, so the app's own copy stays.
     - **Files:** the `System` protocol gained `createDirectory`, `writeFile`, `moveItem` (never overwrites) and `removeItem` (only for Stowaway's own entries).
     - **Window:** Remove… in the context menu and in the detail pane's "…" menu, with a confirmation that says nothing is deleted and that its app may add it back.
     - 10 tests (`RemovalTests`): the fake, plus the live file calls in a temporary folder.
   - *Still to check:* with restore (SW-47) in, Mohamed removes and restores an item he picks.
-- [ ] **SW-43 Remove a system-wide item** with the admin prompt from SW-40.
+- [~] **SW-43 Remove a system-wide item** with the admin prompt from SW-40.
+  - *So far:* `RemovalPlan` now covers items in `/Library/LaunchDaemons` and `/Library/LaunchAgents` (`needsAdmin`).
+    - **Remove:** Stowaway writes the note in the Removed folder as the user, then one `osascript … with administrator privileges` script stops the item (`bootout system/<label>`, or `gui/<uid>/<label>` for agents for every user) and moves the plist into the entry with `mv`. It refuses if anything is already there.
+    - **Cancel or failure:** a cancelled prompt changes nothing and removes the note. A failed script says whether anything moved.
+    - **Restore:** for these items it's one prompt too. It refuses if the old path is taken, then runs `mkdir -p`, `mv` back, `chown root:wheel` and `chmod 644` (what launchd expects of `/Library` plists), then `bootstrap`. A failed load after the move reports "back but not loaded".
+    - **Older notes:** notes from before this have no `needsAdmin` and restore as the user.
+    - 8 tests (`SystemWideRemovalTests`): the fake stands in for root, and the two scripts run through a real `sh` in a temporary folder, with stand-ins for launchctl and chown.
+  - *Still to check:* Mohamed removes and restores one system-wide item he picks, with the password.
 - [x] **SW-44 Guard rails.** Refuse Apple's items and anything SIP protects; warn for items whose owner app is still installed; say what will stop working before confirming.
   - *Done:* `StowawayCore/GuardRails.swift`.
     - **Protected:** `BackgroundItem.isProtected` covers Apple's items (by label or signature), plists or programs in SIP's folders (`/System`, `/usr` except `/usr/local`, `/bin`, `/sbin`, `/Library/Apple`), and files with the SIP `restricted` flag. The flag is read with `lstat` through the new `System.isRestricted`, in `Inventory.readingProtection`. Protected items can't be switched off or removed; the button is greyed out, and its tooltip says why.

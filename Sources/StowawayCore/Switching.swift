@@ -137,13 +137,18 @@ extension SwitchPlan {
     /// that fails with an "already done" message carries on; any other
     /// failure stops the script and reports what `launchctl` said.
     var shellScript: String {
-        steps.map { step in
-            let command = (["/bin/launchctl"] + step.arguments.map(shellQuoted)).joined(separator: " ")
-            let tolerated = step.alreadyDone.map { "*" + shellQuoted($0) + "*" }.joined(separator: "|")
-            if tolerated.isEmpty { return "\(command) || exit $?" }
-            return "out=$(\(command) 2>&1) || case \"$out\" in \(tolerated)) ;; *) echo \"$out\" >&2; exit 1;; esac"
-        }
-        .joined(separator: "\n")
+        steps.map(\.shellLine).joined(separator: "\n")
+    }
+}
+
+extension SwitchPlan.Step {
+    /// The step as one `sh` line: an "already done" failure carries on, any
+    /// other stops the script with launchctl's message.
+    var shellLine: String {
+        let command = (["/bin/launchctl"] + arguments.map(shellQuoted)).joined(separator: " ")
+        let tolerated = alreadyDone.map { "*" + shellQuoted($0) + "*" }.joined(separator: "|")
+        if tolerated.isEmpty { return "\(command) || exit $?" }
+        return "out=$(\(command) 2>&1) || case \"$out\" in \(tolerated)) ;; *) echo \"$out\" >&2; exit 1;; esac"
     }
 }
 

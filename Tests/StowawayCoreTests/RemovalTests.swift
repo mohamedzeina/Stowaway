@@ -99,9 +99,6 @@ import Testing
     }
 
     @Test func refusesWhatItShouldNotRemove() {
-        var item = agent(path: "/Library/LaunchAgents/org.example.sync.plist", domain: .globalAgent)
-        item.uids = []
-        #expect(item.removalPlan(userID: 501) == .failure(.needsAdmin))
         var apple = agent()
         apple.signature = Signature(kind: .apple)
         #expect(apple.removalPlan(userID: 501) == .failure(.apple))
