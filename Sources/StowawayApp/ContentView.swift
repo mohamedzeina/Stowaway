@@ -34,7 +34,7 @@ struct ContentView: View {
     private func perform(_ change: PendingChange) async {
         switch change.plan {
         case let .toggle(plan):
-            if case let .failed(message) = await model.perform(plan, title: change.item.title) { changeProblem = "Nothing was changed. \(message)" }
+            if case let .failed(message) = await model.perform(plan, title: change.item.title, ownerName: change.ownerName) { changeProblem = "Nothing was changed. \(message)" }
         case let .remove(plan):
             switch await model.perform(plan) {
             case let .done(entry): registerUndo(of: entry)

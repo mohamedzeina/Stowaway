@@ -63,11 +63,11 @@ final class AppModel {
     /// Switch an item off or on (SW-41), then read the list again so it
     /// shows what launchd now says. Runs off the main thread: a daemon waits
     /// for the administrator password prompt.
-    func perform(_ plan: SwitchPlan, title: String) async -> SwitchOutcome {
+    func perform(_ plan: SwitchPlan, title: String, ownerName: String?) async -> SwitchOutcome {
         isReading = true
         let outcome = await Task.detached(priority: .userInitiated) {
             let outcome = plan.perform(on: LiveSystem())
-            if outcome == .done { ActivityModel.record(Activity(plan, title: title)) }
+            if outcome == .done { ActivityModel.record(Activity(plan, title: title, ownerName: ownerName)) }
             return outcome
         }.value
         isReading = false

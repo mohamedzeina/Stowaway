@@ -42,9 +42,12 @@ struct PendingChange {
     let plan: Plan
     /// What stops working, and whether its app will put it back (SW-44).
     let notes: [String]
+    /// Whose it is, for History and the Removed list (SW-48).
+    let ownerName: String?
 
     init?(_ item: BackgroundItem, _ kind: ChangeKind, owner: ItemOwner?) {
         self.item = item
+        ownerName = owner?.name
         let installed = owner?.appPath.map { FileManager.default.fileExists(atPath: $0) } ?? false
         switch kind {
         case .toggle:
@@ -53,7 +56,8 @@ struct PendingChange {
             // Switching back on needs no warning.
             notes = plan.direction == .off ? item.notesBeforeChange(.switchOff, owner: owner, ownerAppInstalled: installed) : []
         case .remove:
-            guard case let .success(plan) = item.removalPlan(userID: Int(getuid())) else { return nil }
+            guard case var .success(plan) = item.removalPlan(userID: Int(getuid())) else { return nil }
+            plan.ownerName = owner?.name
             self.plan = .remove(plan)
             notes = item.notesBeforeChange(.remove, owner: owner, ownerAppInstalled: installed)
         }

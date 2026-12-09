@@ -34,7 +34,7 @@ struct HistoryList: View {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(activity) { entry in
                         HistoryRow(action: entry.action, actionName: entry.actionName, title: entry.title,
-                                   date: entry.date, note: entry.note)
+                                   ownerName: entry.ownerName, date: entry.date, note: entry.note)
                         if entry.id != activity.last?.id { Divider().padding(.leading, 42) }
                     }
                 }
@@ -50,6 +50,7 @@ struct HistoryRow: View {
     let action: Activity.Action
     let actionName: String
     let title: String
+    let ownerName: String?
     let date: Date
     let note: String?
 
@@ -70,7 +71,7 @@ struct HistoryRow: View {
                 .frame(width: 20)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
+                Text(titleWithOwner(title, ownerName))
                     .lineLimit(1)
                 Text("\(actionName) \(date, format: .relative(presentation: .named))")
                     .font(.caption)

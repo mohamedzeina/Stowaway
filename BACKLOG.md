@@ -233,7 +233,7 @@ Done when the user can remove an unwanted item and get it back if something brea
     - A log that can't be read is kept beside the new one as `Activity.json.unreadable`. Nothing acts on the log; root never reads it.
     - **Window:** a History button in the toolbar (shown once anything was changed) opens a popover: each change with its icon, the item, and "Switched off 5 minutes ago".
     - 6 tests (`ActivityLogTests`).
-  - *Checked by Mohamed (2026-12-09):* switched an item off and on, and saw both in History.
+  - *Checked by Mohamed (2026-12-09):* switched an item off and on, and saw both in History. He asked for the app's name too: each entry, and each Removed note, now keeps whose it is, shown as "Helper Updater · Usage" in History and in the Removed list. Older entries without one still read. 2 more tests.
 
 ## M5 Watching (stretch)
 

@@ -46,7 +46,7 @@ struct RemovedList: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(removed) { entry in
-                        RemovedRow(title: entry.title, removedAt: entry.removedAt,
+                        RemovedRow(title: titleWithOwner(entry.title, entry.ownerName), removedAt: entry.removedAt,
                                    originalPath: entry.originalPath, needsAdmin: entry.needsAdmin == true) {
                             restore(entry)
                         }

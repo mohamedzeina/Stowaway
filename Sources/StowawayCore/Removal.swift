@@ -15,6 +15,9 @@ public struct RemovalPlan: Sendable, Equatable {
     public var stopStep: SwitchPlan.Step?
     /// Installed for the whole Mac, in `/Library`: moving it needs root.
     public var needsAdmin: Bool
+    /// The app or developer it belongs to, kept in the note so the Removed
+    /// list and History can say whose it was (SW-48).
+    public var ownerName: String? = nil
 
     public var explanation: String {
         "It stops now, and its plist moves to Stowaway's Removed folder, so it won't start again. "
@@ -66,6 +69,8 @@ public struct RemovedItem: Sendable, Equatable, Codable, Identifiable {
     /// The plist's SHA-256 when it was removed, checked as root before it's
     /// put back (system-wide items only).
     public var sha256: String?
+    /// The app or developer it belonged to. Missing in older notes.
+    public var ownerName: String? = nil
 
     /// The plist, inside the entry's folder.
     public func storedPath(in removedFolder: String) -> String {
@@ -168,7 +173,7 @@ extension RemovalPlan {
         // The ID becomes a folder name in root's script: keep it plain.
         id = id.replacingOccurrences(of: "/", with: "-")
         let entry = RemovedItem(id: id, label: label, title: title, originalPath: plistPath, domain: domain,
-                                removedAt: now, needsAdmin: needsAdmin ? true : nil)
+                                removedAt: now, needsAdmin: needsAdmin ? true : nil, ownerName: ownerName)
         return needsAdmin ? performAsAdministrator(entry, folder: folder, on: system) : performAsUser(entry, folder: folder, on: system)
     }
 

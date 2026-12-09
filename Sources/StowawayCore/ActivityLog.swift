@@ -12,10 +12,14 @@ public struct Activity: Sendable, Equatable, Codable, Identifiable {
     public var label: String
     /// `gui/<uid>` or `system`.
     public var domain: String
+    /// The app or developer it belongs to, when known.
+    public var ownerName: String?
     /// Anything that didn't go fully to plan, in plain words.
     public var note: String?
 
-    public init(date: Date, action: Action, title: String, label: String, domain: String, note: String? = nil) {
+    public init(date: Date, action: Action, title: String, label: String, domain: String,
+                ownerName: String? = nil, note: String? = nil) {
+        self.ownerName = ownerName
         self.date = date
         self.action = action
         self.title = title
@@ -36,19 +40,20 @@ public struct Activity: Sendable, Equatable, Codable, Identifiable {
         }
     }
 
-    public init(_ plan: SwitchPlan, title: String, date: Date = Date()) {
+    public init(_ plan: SwitchPlan, title: String, ownerName: String?, date: Date = Date()) {
         self.init(date: date, action: plan.direction == .off ? .switchedOff : .switchedOn, title: title,
-                  label: plan.label, domain: plan.domain)
+                  label: plan.label, domain: plan.domain, ownerName: ownerName)
     }
 
     public init(_ plan: RemovalPlan, date: Date = Date()) {
-        self.init(date: date, action: .removed, title: plan.title, label: plan.label, domain: plan.domain)
+        self.init(date: date, action: .removed, title: plan.title, label: plan.label, domain: plan.domain,
+                  ownerName: plan.ownerName)
     }
 
     /// `loaded` is false when the plist went back but launchd wouldn't load it.
     public init(restored entry: RemovedItem, loaded: Bool, date: Date = Date()) {
         self.init(date: date, action: .restored, title: entry.title, label: entry.label, domain: entry.domain,
-                  note: loaded ? nil : "Back in place, but not loaded: it starts at the next login.")
+                  ownerName: entry.ownerName, note: loaded ? nil : "Back in place, but not loaded: it starts at the next login.")
     }
 }
 
@@ -102,4 +107,12 @@ public enum ActivityLog {
         entries.sort { $0.date > $1.date }
         try system.writeFile(encoder.encode(Array(entries.prefix(limit))), atPath: file)
     }
+}
+
+/// "Helper Updater · Usage": an item's title with whose it is, for History
+/// and the Removed list. Just the title when the owner is unknown or has the
+/// same name (unsigned items are grouped under their own name).
+public func titleWithOwner(_ title: String, _ ownerName: String?) -> String {
+    guard let ownerName, !ownerName.isEmpty, ownerName != title else { return title }
+    return "\(title) · \(ownerName)"
 }

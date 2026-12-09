@@ -17,8 +17,8 @@ import Testing
     @Test func recordsNewestFirst() throws {
         let system = FakeSystem()
         let start = Date(timeIntervalSince1970: 1_800_000_000)
-        try ActivityLog.record(Activity(plan(.off), title: "Sync", date: start), on: system)
-        try ActivityLog.record(Activity(plan(.on), title: "Sync", date: start.addingTimeInterval(60)), on: system)
+        try ActivityLog.record(Activity(plan(.off), title: "Sync", ownerName: nil, date: start), on: system)
+        try ActivityLog.record(Activity(plan(.on), title: "Sync", ownerName: nil, date: start.addingTimeInterval(60)), on: system)
         let entries = ActivityLog.read(on: system)
         #expect(entries.map(\.action) == [.switchedOn, .switchedOff])
         #expect(entries.first?.actionName == "Switched on")
@@ -47,7 +47,7 @@ import Testing
         let system = FakeSystem()
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         for i in 0..<(ActivityLog.limit + 5) {
-            try ActivityLog.record(Activity(plan(.off), title: "Sync \(i)", date: start.addingTimeInterval(Double(i))), on: system)
+            try ActivityLog.record(Activity(plan(.off), title: "Sync \(i)", ownerName: nil, date: start.addingTimeInterval(Double(i))), on: system)
         }
         let entries = ActivityLog.read(on: system)
         #expect(entries.count == ActivityLog.limit)
@@ -59,20 +59,43 @@ import Testing
         try system.createDirectory(atPath: (file as NSString).deletingLastPathComponent)
         try system.writeFile(Data("not json".utf8), atPath: file)
         #expect(ActivityLog.read(on: system).isEmpty)
-        try ActivityLog.record(Activity(plan(.off), title: "Sync"), on: system)
+        try ActivityLog.record(Activity(plan(.off), title: "Sync", ownerName: nil), on: system)
         #expect(ActivityLog.read(on: system).count == 1)
         #expect(system.contents(atPath: file + ".unreadable") == Data("not json".utf8))
         // A second bad log replaces the first one kept aside.
         try system.writeFile(Data("still not json".utf8), atPath: file)
-        try ActivityLog.record(Activity(plan(.on), title: "Sync"), on: system)
+        try ActivityLog.record(Activity(plan(.on), title: "Sync", ownerName: nil), on: system)
         #expect(system.contents(atPath: file + ".unreadable") == Data("still not json".utf8))
     }
 
     @Test func theFileIsReadableJSON() throws {
         let system = FakeSystem()
-        try ActivityLog.record(Activity(plan(.off), title: "Sync", date: Date(timeIntervalSince1970: 1_800_000_000)), on: system)
+        try ActivityLog.record(Activity(plan(.off), title: "Sync", ownerName: nil, date: Date(timeIntervalSince1970: 1_800_000_000)), on: system)
         let text = try #require(system.contents(atPath: file).flatMap { String(data: $0, encoding: .utf8) })
         #expect(text.contains("\"action\" : \"switchedOff\""))
         #expect(text.contains("2027-01-15T08:00:00Z"))
+    }
+
+    @Test func keepsWhoseItWas() throws {
+        let system = FakeSystem()
+        try ActivityLog.record(Activity(plan(.off), title: "Helper Updater", ownerName: "Usage"), on: system)
+        #expect(ActivityLog.read(on: system).first?.ownerName == "Usage")
+        var removal = RemovalPlan(label: "a", title: "Helper", plistPath: "/p.plist", domain: "gui/501", stopStep: nil, needsAdmin: false)
+        removal.ownerName = "Lantern"
+        #expect(Activity(removal).ownerName == "Lantern")
+        let entry = RemovedItem(id: "e", label: "a", title: "Helper", originalPath: "/p.plist", domain: "gui/501",
+                                removedAt: Date(), needsAdmin: nil, sha256: nil, ownerName: "Lantern")
+        #expect(Activity(restored: entry, loaded: true).ownerName == "Lantern")
+        // Logs written before owners were kept still read.
+        let old = Data(#"[{"action":"removed","date":"2027-01-15T08:00:00Z","domain":"gui/501","label":"a","title":"Helper"}]"#.utf8)
+        try system.writeFile(old, atPath: file)
+        #expect(ActivityLog.read(on: system).first?.ownerName == nil)
+    }
+
+    @Test func titlesNameTheOwner() {
+        #expect(titleWithOwner("Helper Updater", "Usage") == "Helper Updater · Usage")
+        #expect(titleWithOwner("Helper Updater", nil) == "Helper Updater")
+        #expect(titleWithOwner("Lantern", "Lantern") == "Lantern")
+        #expect(titleWithOwner("Lantern", "") == "Lantern")
     }
 }
