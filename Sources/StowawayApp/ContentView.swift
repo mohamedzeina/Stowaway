@@ -13,12 +13,16 @@ struct ContentView: View {
     /// The switch waiting for confirmation, and how the last one went (SW-41).
     @State private var pendingChange: PendingChange?
     @State private var changeProblem: String?
+    /// Edit → Undo Remove puts back what was just removed (SW-47).
+    @Environment(\.undoManager) private var undoManager
 
     private func requestChange(_ item: BackgroundItem, _ kind: ChangeKind) {
         pendingChange = PendingChange(item, kind, owner: model.owner(of: item.id))
     }
 
     private func restore(_ entry: RemovedItem) {
+        // Restored by hand: there's nothing left for Undo to put back.
+        undoManager?.removeAllActions(withTarget: model)
         Task {
             switch await model.restore(entry) {
             case .done, .cancelled: break
@@ -32,8 +36,30 @@ struct ContentView: View {
         case let .toggle(plan):
             if case let .failed(message) = await model.perform(plan) { changeProblem = "Nothing was changed. \(message)" }
         case let .remove(plan):
-            if case let .failed(message) = await model.perform(plan) { changeProblem = message }
+            switch await model.perform(plan) {
+            case let .done(entry): registerUndo(of: entry)
+            case .cancelled: break
+            case let .failed(message): changeProblem = message
+            }
         }
+    }
+
+    /// Undo restores the entry as the Removed list has it now: if it was
+    /// already put back, there's nothing to do.
+    private func registerUndo(of entry: RemovedItem) {
+        guard let undoManager else { return }
+        undoManager.registerUndo(withTarget: model) { model in
+            MainActor.assumeIsolated {
+                guard let current = model.removed.first(where: { $0.id == entry.id }) else { return }
+                Task {
+                    switch await model.restore(current) {
+                    case .done, .cancelled: break
+                    case let .backButNotLoaded(message), let .failed(message): changeProblem = message
+                    }
+                }
+            }
+        }
+        undoManager.setActionName("Remove “\(entry.title)”")
     }
 
     private var selectedItem: BackgroundItem? { model.item(selection) }
