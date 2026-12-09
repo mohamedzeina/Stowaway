@@ -215,6 +215,7 @@ Done when the user can remove an unwanted item and get it back if something brea
     - **Removing:** refused (`RemovalRefusal.insideApp`): its app registers it again whenever it runs. Apps that open at login are refused for both, with a pointer to Login Items & Extensions (`.opensAtLogin`). Apple's stay refused.
     - **Window:** the detail pane shows a note (`BackgroundItem.appNote`): "It's part of Lantern, which registers it again whenever it runs… to get rid of it, remove Lantern", with Show Lantern in Finder. For an app that opens at login, Open Login Items Settings. No note once the app is gone: the left-behind warning covers that.
     - 9 tests (`InsideAppTests`).
+  - *Checked by Mohamed (2026-12-09):* switched an item inside an app off and back on from the window. Afterwards launchd lists Spotify's Startup Helper (`managed_by = com.apple.xpc.ServiceManagement`) as enabled and loaded, as before.
   - *Still to check:* items inside apps are only listed after Show Everything. Mohamed switches off one he picks, then checks that it stays off after its app is reopened and after logging out and in, then switches it back on. Whether launchd keeps a disabled `SMAppService` job from loading is the thing to confirm.
 - [ ] **SW-46 Stale records spike.** Find out whether a single orphaned BTM record can be cleared without `sfltool resetbtm`. If not, explain the reset clearly and let the user choose it.
 - [x] **SW-47 Undo.** A "Removed" list with restore: move the plist back and `launchctl bootstrap` it.
