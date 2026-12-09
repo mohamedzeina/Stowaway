@@ -184,7 +184,7 @@ Done when the user can remove an unwanted item and get it back if something brea
     - 13 tests (`SwitchingTests`), all against `FakeSystem`. One runs the administrator script through a real `sh` with a stand-in for launchctl. Nothing was switched on this Mac.
   - *Checked by Mohamed (2026-12-09):* switching off Usage's Helper Updater (an agent) worked: launchd lists it as disabled and not loaded, its plist is untouched, and the row shows Off. **System Settings' switch doesn't follow:** Usage stayed on under Allow in the Background. It's one switch for the whole app, which still runs Usage Helper. The confirmation now says so.
   - *Also checked by Mohamed:* switching Helper Updater back on, and XQuartz's Privileged Startx (a daemon) off and on with the password prompt, including Cancel. Afterwards launchd lists both as enabled and loaded, as they were.
-- [~] **SW-42 Remove a user item.** Stop it, then move its plist to Stowaway's own "Removed" folder (never delete).
+- [x] **SW-42 Remove a user item.** Stop it, then move its plist to Stowaway's own "Removed" folder (never delete).
   - *So far:* `RemovalPlan` (`StowawayCore/Removal.swift`).
     - **The user's own agents** (`~/Library/LaunchAgents`) move as the user; items for the whole Mac move as root (SW-43). Apple's are refused (SW-44).
     - **Steps:** `bootout gui/<uid>/<label>` (skipped when it isn't loaded, and fine if it's already gone), then the plist moves into a new entry in `~/Library/Application Support/Stowaway/Removed/<date> <label>/`, beside a "Removed by Stowaway.json" note: label, title, original path, domain and date.
@@ -192,14 +192,14 @@ Done when the user can remove an unwanted item and get it back if something brea
     - **Files:** the `System` protocol gained `createDirectory`, `writeFile`, `moveItem` (never overwrites) and `removeItem` (only for Stowaway's own entries).
     - **Window:** Remove… in the context menu and in the detail pane's "…" menu, with a confirmation that says nothing is deleted and that its app may add it back.
     - 10 tests (`RemovalTests`): the fake, plus the live file calls in a temporary folder.
-  - *Still to check:* with restore (SW-47) in, Mohamed removes and restores an item he picks.
-- [~] **SW-43 Remove a system-wide item** with the admin prompt from SW-40.
+  - *Checked by Mohamed (2026-12-09):* removed and restored Usage's Helper Updater. Afterwards the plist is back in `~/Library/LaunchAgents` and loaded.
+- [x] **SW-43 Remove a system-wide item** with the admin prompt from SW-40.
   - *So far:* `RemovalPlan` covers plists directly in `/Library/LaunchDaemons` and `/Library/LaunchAgents` (`needsAdmin`). Links into an app are refused: removing the app removes those.
     - **A root-owned store:** system-wide removals go to `/Library/Application Support/Stowaway/Removed` (root:wheel, 755: readable, so the window lists them without a password). The first version kept them in the user's folder; a security review pointed out that malware running as the user could then edit the note or the plist and have root put anything anywhere. One root script checks the source path, stops the item, moves the plist, records its SHA-256, and writes the note itself.
     - **Restore:** one prompt. Before trusting anything, the root script checks the destination (directly in one of the two folders, no `..`), the domain (`system` or `gui/<digits>`), and that the stored plist is a plain root-owned file whose SHA-256 matches. Then it moves it back, sets root:wheel and 644, clears the entry and runs `bootstrap`.
     - **Listing:** a note in the user's folder that claims to need root is ignored. A cancelled prompt changes nothing.
     - 11 tests (`SystemWideRemovalTests`). They run against `SandboxSystem`, which maps every path into a temporary folder and runs the real root scripts in `sh`, with stand-ins only for launchctl, chown and the root-owner check. They cover a tampered plist, a stored file not owned by root, a forged note in the user's folder, odd paths and domains, and a planted link.
-  - *Still to check:* Mohamed removes and restores one system-wide item he picks, with the password.
+  - *Checked by Mohamed (2026-12-09):* removed and restored XQuartz's Privileged Startx with the password. Afterwards the plist is back, root:wheel 644 and loaded, and the root-owned store is root:wheel 755 and empty.
 - [x] **SW-44 Guard rails.** Refuse Apple's items and anything SIP protects; warn for items whose owner app is still installed; say what will stop working before confirming.
   - *Done:* `StowawayCore/GuardRails.swift`.
     - **Protected:** `BackgroundItem.isProtected` covers Apple's items (by label or signature), plists or programs in SIP's folders (`/System`, `/usr` except `/usr/local`, `/bin`, `/sbin`, `/Library/Apple`), and files with the SIP `restricted` flag. The flag is read with `lstat` through the new `System.isRestricted`, in `Inventory.readingProtection`. Protected items can't be switched off or removed; the button is greyed out, and its tooltip says why.
@@ -211,7 +211,7 @@ Done when the user can remove an unwanted item and get it back if something brea
   - *Checked by hand:* not yet seen in a dialog; it shows the next time Mohamed switches off or removes an item.
 - [ ] **SW-45 Items inside apps.** For `SMAppService` agents and login items, offer the switch-off from SW-41 and explain that removing them means removing the app.
 - [ ] **SW-46 Stale records spike.** Find out whether a single orphaned BTM record can be cleared without `sfltool resetbtm`. If not, explain the reset clearly and let the user choose it.
-- [~] **SW-47 Undo.** A "Removed" list with restore: move the plist back and `launchctl bootstrap` it.
+- [x] **SW-47 Undo.** A "Removed" list with restore: move the plist back and `launchctl bootstrap` it.
   - *So far:* `RemovedItem.list` reads the Removed folder (newest first; an entry with no readable note or no plist is skipped). `RemovedItem.restore`:
     - refuses if something is already at the old path, for example a new copy from its app, so nothing is overwritten;
     - recreates the folder if it's gone and moves the plist back;
@@ -219,7 +219,7 @@ Done when the user can remove an unwanted item and get it back if something brea
   - The window has a "Removed by Stowaway" section at the end of the list, with a Restore button on each entry. The welcome text now describes removal in the present tense, and its version went to 2, so it shows once more.
   - 6 tests (`RestoreTests`).
   - *Checked by hand:* a made-up entry in the real Removed folder was read without errors, then deleted. The section sits below the fold, so the screenshot didn't reach it.
-  - *Still to check:* Mohamed removes an agent he picks and restores it.
+  - *Checked by Mohamed (2026-12-09):* restored both a user agent and a system daemon.
 - [ ] **SW-48 Activity log.** What Stowaway changed and when.
 
 ## M5 Watching (stretch)
