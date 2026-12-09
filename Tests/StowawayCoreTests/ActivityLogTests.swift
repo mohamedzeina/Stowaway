@@ -93,7 +93,7 @@ import Testing
     }
 
     @Test func titlesNameTheOwner() {
-        #expect(titleWithOwner("Helper Updater", "Usage") == "Helper Updater · Usage")
+        #expect(titleWithOwner("Helper Updater", "Usage") == "Usage · Helper Updater")
         #expect(titleWithOwner("Helper Updater", nil) == "Helper Updater")
         #expect(titleWithOwner("Lantern", "Lantern") == "Lantern")
         #expect(titleWithOwner("Lantern", "") == "Lantern")

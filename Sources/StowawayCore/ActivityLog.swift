@@ -109,10 +109,10 @@ public enum ActivityLog {
     }
 }
 
-/// "Helper Updater · Usage": an item's title with whose it is, for History
-/// and the Removed list. Just the title when the owner is unknown or has the
+/// "Usage · Helper Updater": whose it is, then the item's title, for History
+/// and the Removed list, the way the window lists apps first. Just the title when the owner is unknown or has the
 /// same name (unsigned items are grouped under their own name).
 public func titleWithOwner(_ title: String, _ ownerName: String?) -> String {
     guard let ownerName, !ownerName.isEmpty, ownerName != title else { return title }
-    return "\(title) · \(ownerName)"
+    return "\(ownerName) · \(title)"
 }
