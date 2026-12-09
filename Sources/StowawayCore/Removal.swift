@@ -30,7 +30,7 @@ public enum RemovalRefusal: Error, Sendable, Equatable, CustomStringConvertible 
     public var description: String {
         switch self {
         case .notALaunchdJob: "Stowaway can only remove items with a launchd plist of their own, for now."
-        case .apple: "It's part of macOS, so Stowaway leaves it alone."
+        case .apple: "It's part of macOS, so Stowaway leaves it alone. macOS protects it, and other things rely on it."
         case .needsAdmin: "It's installed for the whole Mac. Removing those comes later; you can switch it off."
         case .plistGone: "Its plist is already gone."
         }
@@ -66,7 +66,7 @@ public func removedFolder(home: String) -> String {
 extension BackgroundItem {
     public func removalPlan(userID: Int) -> Result<RemovalPlan, RemovalRefusal> {
         guard let job, let label = job.label ?? launchdLabel, !label.isEmpty else { return .failure(.notALaunchdJob) }
-        if isApple { return .failure(.apple) }
+        if isProtected { return .failure(.apple) }
         guard scope == .user else { return .failure(.needsAdmin) }
         if isGone(job.path) { return .failure(.plistGone) }
         let domain = "gui/\(userID)"

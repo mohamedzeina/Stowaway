@@ -194,7 +194,15 @@ Done when the user can remove an unwanted item and get it back if something brea
     - 10 tests (`RemovalTests`): the fake, plus the live file calls in a temporary folder.
   - *Still to check:* with restore (SW-47) in, Mohamed removes and restores an item he picks.
 - [ ] **SW-43 Remove a system-wide item** with the admin prompt from SW-40.
-- [ ] **SW-44 Guard rails.** Refuse Apple's items and anything SIP protects; warn for items whose owner app is still installed; say what will stop working before confirming.
+- [x] **SW-44 Guard rails.** Refuse Apple's items and anything SIP protects; warn for items whose owner app is still installed; say what will stop working before confirming.
+  - *Done:* `StowawayCore/GuardRails.swift`.
+    - **Protected:** `BackgroundItem.isProtected` covers Apple's items (by label or signature), plists or programs in SIP's folders (`/System`, `/usr` except `/usr/local`, `/bin`, `/sbin`, `/Library/Apple`), and files with the SIP `restricted` flag. The flag is read with `lstat` through the new `System.isRestricted`, in `Inventory.readingProtection`. Protected items can't be switched off or removed; the button is greyed out, and its tooltip says why.
+    - **Notes before a change:** `notesBeforeChange` adds them under the confirmation's explanation:
+      - what stops working: the known item's "if removed" note, otherwise a plain line about its app or developer (root items: "parts that need administrator rights"), or that Stowaway can't tell;
+      - when removing, if its app is still installed: that the app may add it back, and that uninstalling the app is the way to be rid of it;
+      - when switching off: that the app may not work fully while it's off.
+    - 8 tests (`GuardRailTests`). On this Mac no launchd plist carries the restricted flag (`ls -lO`), so nothing that was allowed is now refused.
+  - *Checked by hand:* not yet seen in a dialog; it shows the next time Mohamed switches off or removes an item.
 - [ ] **SW-45 Items inside apps.** For `SMAppService` agents and login items, offer the switch-off from SW-41 and explain that removing them means removing the app.
 - [ ] **SW-46 Stale records spike.** Find out whether a single orphaned BTM record can be cleared without `sfltool resetbtm`. If not, explain the reset clearly and let the user choose it.
 - [~] **SW-47 Undo.** A "Removed" list with restore: move the plist back and `launchctl bootstrap` it.

@@ -15,7 +15,7 @@ struct ContentView: View {
     @State private var changeProblem: String?
 
     private func requestChange(_ item: BackgroundItem, _ kind: ChangeKind) {
-        pendingChange = PendingChange(item, kind)
+        pendingChange = PendingChange(item, kind, owner: model.owner(of: item.id))
     }
 
     private func restore(_ entry: RemovedItem) {

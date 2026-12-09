@@ -40,16 +40,22 @@ struct PendingChange {
 
     let item: BackgroundItem
     let plan: Plan
+    /// What stops working, and whether its app will put it back (SW-44).
+    let notes: [String]
 
-    init?(_ item: BackgroundItem, _ kind: ChangeKind) {
+    init?(_ item: BackgroundItem, _ kind: ChangeKind, owner: ItemOwner?) {
         self.item = item
+        let installed = owner?.appPath.map { FileManager.default.fileExists(atPath: $0) } ?? false
         switch kind {
         case .toggle:
             guard case let .success(plan) = item.switchPlan() else { return nil }
             self.plan = .toggle(plan)
+            // Switching back on needs no warning.
+            notes = plan.direction == .off ? item.notesBeforeChange(.switchOff, owner: owner, ownerAppInstalled: installed) : []
         case .remove:
             guard case let .success(plan) = item.removalPlan(userID: Int(getuid())) else { return nil }
             self.plan = .remove(plan)
+            notes = item.notesBeforeChange(.remove, owner: owner, ownerAppInstalled: installed)
         }
     }
 
@@ -68,10 +74,11 @@ struct PendingChange {
     }
 
     var explanation: String {
-        switch plan {
+        let base = switch plan {
         case let .toggle(plan): plan.explanation
         case let .remove(plan): plan.explanation
         }
+        return ([base] + notes).joined(separator: "\n\n")
     }
 
     var isDestructive: Bool {

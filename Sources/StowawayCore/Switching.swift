@@ -59,7 +59,7 @@ public enum SwitchRefusal: Error, Sendable, Equatable, CustomStringConvertible {
     public var description: String {
         switch self {
         case .notALaunchdJob: "Stowaway can only switch off items with a launchd plist of their own, for now."
-        case .apple: "It's part of macOS, so Stowaway leaves it alone."
+        case .apple: "It's part of macOS, so Stowaway leaves it alone. macOS protects it, and other things rely on it."
         case .plistGone: "Its plist is gone, so there's nothing to switch back on."
         }
     }
@@ -74,7 +74,7 @@ extension BackgroundItem {
     /// What switching it off or on would run, or why it can't be.
     public func switchPlan(_ direction: SwitchPlan.Direction, userID: Int) -> Result<SwitchPlan, SwitchRefusal> {
         guard let job, let label = job.label ?? launchdLabel, !label.isEmpty else { return .failure(.notALaunchdJob) }
-        if isApple { return .failure(.apple) }
+        if isProtected { return .failure(.apple) }
         let needsAdmin = scope == .system
         let domain = needsAdmin ? "system" : "gui/\(userID)"
         let target = "\(domain)/\(label)"

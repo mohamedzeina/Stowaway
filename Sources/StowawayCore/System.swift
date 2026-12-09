@@ -45,6 +45,8 @@ public protocol System: Sendable {
     /// Run an `sh` script as root, after macOS's administrator password
     /// prompt (SW-40). Throws if it's cancelled or the script fails.
     func runAsAdministrator(_ script: String) throws
+    /// Whether the file carries the SIP `restricted` flag (SW-44).
+    func isRestricted(atPath path: String) -> Bool
     /// Make a folder and any missing ones above it (SW-42).
     func createDirectory(atPath path: String) throws
     /// Write a file, replacing one that's there.
@@ -110,6 +112,12 @@ public struct LiveSystem: System {
     public func runAsAdministrator(_ script: String) throws {
         let escaped = script.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
         _ = try Self.run("/usr/bin/osascript", ["-e", "do shell script \"\(escaped)\" with administrator privileges"])
+    }
+
+    public func isRestricted(atPath path: String) -> Bool {
+        var info = stat()
+        guard lstat(path, &info) == 0 else { return false }
+        return info.st_flags & UInt32(SF_RESTRICTED) != 0
     }
 
     public func createDirectory(atPath path: String) throws {
@@ -228,6 +236,7 @@ extension Inventory {
             .readingRunStates(system: system.launchdDomain("system").map(LaunchdDomain.parse),
                               user: system.launchdDomain("gui/\(system.userID)").map(LaunchdDomain.parse))
             .identifyingKnownItems(knownItems)
+            .readingProtection { system.isRestricted(atPath: $0) }
     }
 
     /// A failure whose message mentions cancelling is the user saying no to

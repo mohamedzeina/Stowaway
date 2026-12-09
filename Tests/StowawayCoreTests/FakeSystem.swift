@@ -143,6 +143,11 @@ final class FakeSystem: System, @unchecked Sendable {
         }
     }
 
+    private var restricted: Set<String> = []
+    /// Mark a path as SIP-restricted.
+    func setRestricted(_ path: String) { locked { _ = restricted.insert(path) } }
+    func isRestricted(atPath path: String) -> Bool { locked { restricted.contains(path) } }
+
     private var failingMoves = false
     /// Make every move fail, as a full disk or a locked file would.
     func failMoves() { locked { failingMoves = true } }

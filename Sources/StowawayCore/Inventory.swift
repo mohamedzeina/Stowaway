@@ -54,6 +54,8 @@ public struct BackgroundItem: Sendable, Equatable, Identifiable {
     /// launchd's own override for its label: `false` after `launchctl
     /// disable` (SW-41), `true` after `enable`, `nil` when there's none.
     public var launchdOverride: Bool?
+    /// Its plist or program has the SIP `restricted` flag (SW-44).
+    public var hasRestrictedFile = false
     /// Its entry in the list of known items, if it has one (SW-25).
     public var known: KnownMatch?
 
