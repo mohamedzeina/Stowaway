@@ -32,12 +32,19 @@ public enum RemovalRefusal: Error, Sendable, Equatable, CustomStringConvertible 
     case linkedSystemPlist
     /// Not directly inside `/Library/LaunchDaemons` or `/Library/LaunchAgents`.
     case unexpectedLocation
+    /// Registered from inside its app (SW-45): it comes back whenever the
+    /// app runs, so the app is what to remove. It can be switched off.
+    case insideApp
+    /// An app that opens at login: there's no file of its own to move.
+    case opensAtLogin
 
     public var description: String {
         switch self {
         case .linkedSystemPlist: "Its plist is a link into its app. To remove it, remove the app."
         case .unexpectedLocation: "Its plist isn't directly in a launchd folder, so Stowaway won't move it."
-        case .notALaunchdJob: "Stowaway can only remove items with a launchd plist of their own, for now."
+        case .notALaunchdJob: "It isn't something launchd starts, so there's nothing here to remove."
+        case .insideApp: "It's part of its app, which registers it again whenever it runs. To remove it, remove the app; to stop it, switch it off."
+        case .opensAtLogin: "It's an app that opens at login. To stop that, use Login Items & Extensions in System Settings, or the app's own settings."
         case .apple: "It's part of macOS, so Stowaway leaves it alone. macOS protects it, and other things rely on it."
         case .plistGone: "Its plist is already gone."
         }
@@ -115,6 +122,8 @@ func isAllowedEntryID(_ id: String) -> Bool {
 
 extension BackgroundItem {
     public func removalPlan(userID: Int) -> Result<RemovalPlan, RemovalRefusal> {
+        if kind == .app { return .failure(.opensAtLogin) }
+        if isInsideApp { return .failure(isProtected ? .apple : .insideApp) }
         guard let job, let label = job.label ?? launchdLabel, !label.isEmpty else { return .failure(.notALaunchdJob) }
         if isProtected { return .failure(.apple) }
         if isGone(job.path) { return .failure(.plistGone) }

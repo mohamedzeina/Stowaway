@@ -103,7 +103,7 @@ import Testing
         apple.signature = Signature(kind: .apple)
         #expect(apple.removalPlan(userID: 501) == .failure(.apple))
         let app = BackgroundItem(id: "x", name: "Lantern", kind: .app, isLegacy: false)
-        #expect(app.removalPlan(userID: 501) == .failure(.notALaunchdJob))
+        #expect(app.removalPlan(userID: 501) == .failure(.opensAtLogin))
         var gone = agent()
         gone.missingFiles = [MissingFile(.plist, plist)]
         #expect(gone.removalPlan(userID: 501) == .failure(.plistGone))

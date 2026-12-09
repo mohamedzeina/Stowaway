@@ -209,7 +209,13 @@ Done when the user can remove an unwanted item and get it back if something brea
       - when switching off: that the app may not work fully while it's off.
     - 8 tests (`GuardRailTests`). On this Mac no launchd plist carries the restricted flag (`ls -lO`), so nothing that was allowed is now refused.
   - *Checked by hand:* not yet seen in a dialog; it shows the next time Mohamed switches off or removes an item.
-- [ ] **SW-45 Items inside apps.** For `SMAppService` agents and login items, offer the switch-off from SW-41 and explain that removing them means removing the app.
+- [~] **SW-45 Items inside apps.** For `SMAppService` agents and login items, offer the switch-off from SW-41 and explain that removing them means removing the app.
+  - *So far:* `BackgroundItem.isInsideApp`: an agent, daemon or login item that isn't legacy, has no plist in a launchd folder, and has a label in its BTM identifier (`8.org.example.helper`).
+    - **Switching:** off is `bootout` (skipped when it isn't loaded) and `disable`, with the label from the identifier, as for plists; daemons ask for the password. On is only `enable`: there's no plist of its own to bootstrap, so its app loads it the next time it asks, or at the next login. The confirmation says so.
+    - **Removing:** refused (`RemovalRefusal.insideApp`): its app registers it again whenever it runs. Apps that open at login are refused for both, with a pointer to Login Items & Extensions (`.opensAtLogin`). Apple's stay refused.
+    - **Window:** the detail pane shows a note (`BackgroundItem.appNote`): "It's part of Lantern, which registers it again whenever it runs… to get rid of it, remove Lantern", with Show Lantern in Finder. For an app that opens at login, Open Login Items Settings. No note once the app is gone: the left-behind warning covers that.
+    - 9 tests (`InsideAppTests`).
+  - *Still to check:* items inside apps are only listed after Show Everything. Mohamed switches off one he picks, then checks that it stays off after its app is reopened and after logging out and in, then switches it back on. Whether launchd keeps a disabled `SMAppService` job from loading is the thing to confirm.
 - [ ] **SW-46 Stale records spike.** Find out whether a single orphaned BTM record can be cleared without `sfltool resetbtm`. If not, explain the reset clearly and let the user choose it.
 - [x] **SW-47 Undo.** A "Removed" list with restore: move the plist back and `launchctl bootstrap` it.
   - *So far:* `RemovedItem.list` reads the Removed folder (newest first; an entry with no readable note or no plist is skipped). `RemovedItem.restore`:

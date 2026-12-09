@@ -30,6 +30,9 @@ public struct SwitchPlan: Sendable, Equatable {
     /// Daemons belong to the whole Mac: changing them takes an
     /// administrator password (SW-40). Agents are the user's own.
     public var needsAdmin: Bool
+    /// Registered from inside its app rather than a plist of its own
+    /// (SW-45): switching on only enables it, and its app loads it again.
+    public var isInsideApp = false
 
     /// For the confirmation: what will happen, in plain words.
     public var explanation: String {
@@ -40,7 +43,9 @@ public struct SwitchPlan: Sendable, Equatable {
                 + "System Settings keeps showing its app's switch as it was: that switch covers all of the app's items."
                 + (needsAdmin ? " It runs for the whole Mac, so macOS asks for an administrator password." : "")
         case .on:
-            "launchd may start it again, as it did before it was switched off."
+            (isInsideApp
+                ? "It can start again: its app loads it the next time it asks for it, or at the next login."
+                : "launchd may start it again, as it did before it was switched off.")
                 + (needsAdmin ? " It runs for the whole Mac, so macOS asks for an administrator password." : "")
         }
     }
@@ -48,9 +53,12 @@ public struct SwitchPlan: Sendable, Equatable {
 
 /// Why an item can't be switched here.
 public enum SwitchRefusal: Error, Sendable, Equatable, CustomStringConvertible {
-    /// No launchd plist of its own: apps that open at login, items inside
-    /// apps, plug-ins. Those come with SW-45.
+    /// Not a launchd job: Spotlight and Quick Look plug-ins, background
+    /// app refresh.
     case notALaunchdJob
+    /// An app that opens at login: that's set in System Settings or in the
+    /// app itself, not in launchd.
+    case opensAtLogin
     /// One of Apple's own: macOS needs those.
     case apple
     /// Switching on needs the plist, and it's gone.
@@ -58,7 +66,8 @@ public enum SwitchRefusal: Error, Sendable, Equatable, CustomStringConvertible {
 
     public var description: String {
         switch self {
-        case .notALaunchdJob: "Stowaway can only switch off items with a launchd plist of their own, for now."
+        case .notALaunchdJob: "It isn't something launchd starts, so there's no switch for it here."
+        case .opensAtLogin: "It's an app that opens at login. To stop that, use Login Items & Extensions in System Settings, or the app's own settings."
         case .apple: "It's part of macOS, so Stowaway leaves it alone. macOS protects it, and other things rely on it."
         case .plistGone: "Its plist is gone, so there's nothing to switch back on."
         }
@@ -73,6 +82,8 @@ extension BackgroundItem {
 
     /// What switching it off or on would run, or why it can't be.
     public func switchPlan(_ direction: SwitchPlan.Direction, userID: Int) -> Result<SwitchPlan, SwitchRefusal> {
+        if kind == .app { return .failure(.opensAtLogin) }
+        if isInsideApp { return insideAppSwitchPlan(direction, userID: userID) }
         guard let job, let label = job.label ?? launchdLabel, !label.isEmpty else { return .failure(.notALaunchdJob) }
         if isProtected { return .failure(.apple) }
         let needsAdmin = scope == .system
@@ -95,6 +106,40 @@ extension BackgroundItem {
             }
         }
         return .success(SwitchPlan(direction: direction, label: label, domain: domain, steps: steps, needsAdmin: needsAdmin))
+    }
+
+    /// An agent, daemon or login item registered from inside its app
+    /// (`SMAppService`, SW-45): launchd knows it by the label in its BTM
+    /// identifier, and `disable` keeps it from loading whatever registered
+    /// it. There's no plist to bootstrap, so switching on only enables it.
+    private func insideAppSwitchPlan(_ direction: SwitchPlan.Direction, userID: Int) -> Result<SwitchPlan, SwitchRefusal> {
+        guard let label = launchdLabel, !label.isEmpty else { return .failure(.notALaunchdJob) }
+        if isProtected { return .failure(.apple) }
+        let needsAdmin = scope == .system
+        let domain = needsAdmin ? "system" : "gui/\(userID)"
+        let target = "\(domain)/\(label)"
+        var steps: [SwitchPlan.Step] = []
+        switch direction {
+        case .off:
+            if runState != .notLoaded {
+                steps.append(.init(["bootout", target], alreadyDone: ["No such process", "Could not find specified service"]))
+            }
+            steps.append(.init(["disable", target]))
+        case .on:
+            steps.append(.init(["enable", target]))
+        }
+        return .success(SwitchPlan(direction: direction, label: label, domain: domain, steps: steps,
+                                   needsAdmin: needsAdmin, isInsideApp: true))
+    }
+}
+
+extension BackgroundItem {
+    /// An agent, daemon or login item its app registered from inside its
+    /// own bundle (`SMAppService`) rather than a plist in a launchd folder
+    /// (SW-45). It comes and goes with its app: it can be switched off, but
+    /// removing it means removing the app.
+    public var isInsideApp: Bool {
+        !isLegacy && job == nil && [.agent, .daemon, .loginItem].contains(kind) && launchdLabel != nil
     }
 }
 

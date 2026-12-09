@@ -59,7 +59,7 @@ import Testing
         apple.signature = Signature(kind: .apple)
         #expect(apple.switchPlan(.off, userID: 501) == .failure(.apple))
         let app = BackgroundItem(id: "a", name: "Lantern", kind: .app, isLegacy: false)
-        #expect(app.switchPlan(.off, userID: 501) == .failure(.notALaunchdJob))
+        #expect(app.switchPlan(.off, userID: 501) == .failure(.opensAtLogin))
         var gone = agent(runState: .notLoaded)
         gone.missingFiles = [MissingFile(.plist, gone.plistPath!)]
         #expect(gone.switchPlan(.on, userID: 501) == .failure(.plistGone))

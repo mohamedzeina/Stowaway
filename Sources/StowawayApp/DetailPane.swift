@@ -22,6 +22,9 @@ struct DetailPane: View {
                         DetailDescription(text: item.plainDescription, ifRemoved: item.known?.item.ifRemoved)
                     }
                     WarningList(warnings: item.badges.filter(\.isWarning))
+                    if let note = item.appNote(owner: owner) {
+                        AppNoteView(note: note, appName: owner?.name)
+                    }
                     KeyFacts(facts: item.keyFacts())
                     TechnicalDetails(sections: item.details(owner: owner))
                 }
@@ -143,6 +146,38 @@ struct WarningList: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
+    }
+}
+
+/// Why an item that belongs to its app can only be switched off, or where
+/// an app that opens at login is set (SW-45).
+struct AppNoteView: View {
+    let note: AppNote
+    let appName: String?
+
+    var body: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(note.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                switch note.action {
+                case let .revealApp(path)?:
+                    Button("Show \(appName ?? "App") in Finder") { ItemActionsRunner.reveal(path) }
+                        .controlSize(.small)
+                case .openLoginItemsSettings?:
+                    Button("Open Login Items Settings") { ItemActionsRunner.openLoginItemsSettings() }
+                        .controlSize(.small)
+                case nil:
+                    EmptyView()
+                }
+            }
+        } icon: {
+            Image(systemName: "info.circle")
+                .foregroundStyle(.secondary)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
     }
 }
 

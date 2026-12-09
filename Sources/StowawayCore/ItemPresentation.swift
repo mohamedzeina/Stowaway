@@ -107,3 +107,34 @@ extension ItemGroup: Identifiable {
         return owner.identifier + "/" + (items.first?.id ?? "")
     }
 }
+
+/// What to know about an item that belongs to its app (SW-45), for the
+/// detail pane: why it can only be switched off, or where an app that opens
+/// at login is set.
+public struct AppNote: Sendable, Equatable {
+    public enum Action: Sendable, Equatable {
+        /// Show the app in Finder, to remove it from there.
+        case revealApp(String)
+        case openLoginItemsSettings
+    }
+
+    public var text: String
+    public var action: Action?
+}
+
+extension BackgroundItem {
+    public func appNote(owner: ItemOwner?) -> AppNote? {
+        if kind == .app {
+            return AppNote(text: "\(name) opens when you log in. That's set in Login Items & Extensions in System Settings, "
+                           + "or in \(name)'s own settings.", action: .openLoginItemsSettings)
+        }
+        guard isInsideApp, !isProtected else { return nil }
+        // Its app is gone: the left-behind warning says what that means.
+        if let path = owner?.appPath, isGone(path) { return nil }
+        let app = owner?.kind == .app ? owner?.name : nil
+        let appPath = owner?.appPath
+        let text = "It's part of \(app ?? "its app"), which registers it again whenever it runs. "
+            + "You can switch it off here, but not remove it on its own: to get rid of it, remove \(app ?? "the app")."
+        return AppNote(text: text, action: app != nil ? appPath.map(AppNote.Action.revealApp) : nil)
+    }
+}
