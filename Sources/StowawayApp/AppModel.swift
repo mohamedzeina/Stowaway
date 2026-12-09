@@ -6,7 +6,35 @@ import StowawayCore
 /// thread: the full list waits for the password dialog (SW-17).
 @MainActor @Observable
 final class AppModel {
-    private(set) var inventory: Inventory?
+    private(set) var inventory: Inventory? {
+        didSet { recomputeVisible() }
+    }
+    /// The search and toggles (SW-32). The filtered list is worked out here,
+    /// once per change, not in a view's body.
+    var filter = InventoryFilter() {
+        didSet { if filter != oldValue { recomputeVisible() } }
+    }
+    /// `inventory` as `filter` lets it through.
+    private(set) var visible: Inventory?
+    /// Every item shown, in order, for moving the selection with the arrow keys.
+    private(set) var visibleItemIDs: [BackgroundItem.ID] = []
+
+    private func recomputeVisible() {
+        visible = inventory?.filtered(by: filter)
+        visibleItemIDs = visible?.items.map(\.id) ?? []
+    }
+
+    /// The owner of the item with this ID.
+    func owner(of id: BackgroundItem.ID?) -> ItemOwner? {
+        guard let id else { return nil }
+        return inventory?.groups.first { $0.items.contains { $0.id == id } }?.owner
+    }
+
+    /// The item with this ID, among everything read.
+    func item(_ id: BackgroundItem.ID?) -> BackgroundItem? {
+        guard let id else { return nil }
+        return inventory?.items.first { $0.id == id }
+    }
     private(set) var isReading = false
     /// What Stowaway removed and can put back (SW-47), newest first.
     private(set) var removed: [RemovedItem] = []

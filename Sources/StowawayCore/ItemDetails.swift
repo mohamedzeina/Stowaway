@@ -169,3 +169,12 @@ extension BackgroundItem {
         return sections.filter { !$0.rows.isEmpty }
     }
 }
+
+extension DetailSection.Row: Identifiable {
+    /// A row's label and value: no section repeats both.
+    public var id: String { label + "\u{1F}" + value }
+}
+
+extension DetailSection: Identifiable {
+    public var id: String { title }
+}

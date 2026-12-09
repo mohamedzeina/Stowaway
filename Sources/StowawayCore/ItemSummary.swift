@@ -29,10 +29,17 @@ extension BackgroundItem {
     }
 
     private var launchdSentence: String {
-        guard let job else {
+        guard job != nil else {
             // A modern agent inside its app, or a plist Stowaway couldn't read.
             return isLegacy ? "Runs in the background, \(forWhom)." : "Runs in the background when its app asks, \(forWhom)."
         }
+        return capitalized(list(whenParts)) + ", \(forWhom)."
+    }
+
+    /// When a launchd job runs, as phrases: "starts when you log in",
+    /// "keeps running". Empty without a plist.
+    var whenParts: [String] {
+        guard let job else { return [] }
         var when: [String] = []
         if job.runAtLoad { when.append(kind == .daemon || scope == .system ? "starts when the Mac starts up" : "starts when you log in") }
         switch job.keepAlive {
@@ -48,10 +55,22 @@ extension BackgroundItem {
                 ? "starts when another program asks for it"
                 : "doesn't start by itself")
         }
-        return capitalized(list(when)) + ", \(forWhom)."
+        return when
     }
 
-    private var looksLikeUpdater: Bool {
+    /// When it runs, as a short sentence without "for whom" (SW-37's detail
+    /// pane): "Starts when you log in and keeps running."
+    public var schedule: String {
+        switch kind {
+        case .agent, .daemon:
+            let parts = whenParts
+            return parts.isEmpty ? (isLegacy ? "In the background." : "When its app asks.") : capitalized(list(parts)) + "."
+        default:
+            return summary
+        }
+    }
+
+    var looksLikeUpdater: Bool {
         [name, job?.label ?? "", job?.executable ?? ""].contains { $0.range(of: "updat", options: .caseInsensitive) != nil }
     }
 }
@@ -67,11 +86,11 @@ func duration(_ seconds: Int) -> String {
 }
 
 /// ["a", "b", "c"] → "a, b and c".
-private func list(_ parts: [String]) -> String {
+func list(_ parts: [String]) -> String {
     guard parts.count > 1 else { return parts.first ?? "" }
     return parts.dropLast().joined(separator: ", ") + " and " + parts.last!
 }
 
-private func capitalized(_ text: String) -> String {
+func capitalized(_ text: String) -> String {
     text.prefix(1).uppercased() + text.dropFirst()
 }
