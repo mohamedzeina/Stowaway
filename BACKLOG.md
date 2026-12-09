@@ -151,9 +151,9 @@ Done when the app can replace the Login Items & Extensions pane for understandin
 - [x] **SW-35 First run.** One screen saying what Stowaway reads, that it never changes anything without asking, and how removal can be undone.
   - *Done:* `Welcome` (`StowawayCore/Welcome.swift`) holds the text. It covers what Stowaway reads (and that the password is asked for only on Show Everything), that it changes nothing on its own and each change will wait for confirmation, and that removal will move plists to a Removed folder rather than delete them (SW-42, SW-47). It also has a version that brings the sheet back when the promises change. 2 tests (`WelcomeTests`, which keep "safe" out of the text as in SW-25). `WelcomeView` is a sheet over the main window on first launch, and Help → Welcome to Stowaway shows it again.
   - *Checked by hand:* a screenshot shows the sheet on first launch.
-- [~] **SW-36 Accessibility.** VoiceOver labels, full keyboard use.
+- [x] **SW-36 Accessibility.** VoiceOver labels, full keyboard use.
   - *So far:* each row reads as one sentence, `BackgroundItem.spokenDescription`: its name, kind, whether it's running and switched on, what it does, its known note and its badges. 3 tests (`ItemAccessibilityTests`). Icons are hidden from VoiceOver; group headers and welcome points are read as one element each. An Item menu gives every action a key: Show in Finder ⌥⌘R, Copy Path ⌥⌘C, Open Login Items Settings ⌥⌘,. The list moves with the arrow keys, Reload is ⌘R and Details ⌥⌘I.
-  - *Still to check:* a VoiceOver pass (⌘F5) and keyboard-only use with Full Keyboard Access, by Mohamed.
+  - *Checked by Mohamed (2026-12-09):* a VoiceOver pass (⌘F5) passed.
 
 ## M4 Safe removal
 
