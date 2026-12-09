@@ -16,6 +16,8 @@ final class SandboxSystem: System, @unchecked Sendable {
     var cancelNextPrompt = false
     /// The owner the root-owner check reports.
     var storedOwner = "0"
+    /// What `launchctl print <domain>` says, by domain.
+    var domains: [String: String] = [:]
 
     init() throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent("stowaway-sandbox-\(UUID().uuidString)").path
@@ -39,7 +41,7 @@ final class SandboxSystem: System, @unchecked Sendable {
     func appInfo(atPath path: String) -> AppInfo? { nil }
     func installedApps() -> [AppInfo] { [] }
     func signature(atPath path: String) -> Signature? { nil }
-    func launchdDomain(_ name: String) -> String? { nil }
+    func launchdDomain(_ name: String) -> String? { domains[name] }
     func isRestricted(atPath path: String) -> Bool { false }
     func createDirectory(atPath path: String) throws { try live.createDirectory(atPath: real(path)) }
     func writeFile(_ data: Data, atPath path: String) throws { try live.writeFile(data, atPath: real(path)) }

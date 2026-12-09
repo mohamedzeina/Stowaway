@@ -25,7 +25,7 @@ struct ContentView: View {
         undoManager?.removeAllActions(withTarget: model)
         Task {
             switch await model.restore(entry) {
-            case .done, .cancelled: break
+            case .done, .backAndStillOff, .cancelled: break
             case let .backButNotLoaded(message), let .failed(message): changeProblem = message
             }
         }
@@ -53,7 +53,7 @@ struct ContentView: View {
                 guard let current = model.removed.first(where: { $0.id == entry.id }) else { return }
                 Task {
                     switch await model.restore(current) {
-                    case .done, .cancelled: break
+                    case .done, .backAndStillOff, .cancelled: break
                     case let .backButNotLoaded(message), let .failed(message): changeProblem = message
                     }
                 }

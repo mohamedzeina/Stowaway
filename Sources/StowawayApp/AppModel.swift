@@ -81,8 +81,7 @@ final class AppModel {
         let outcome = await Task.detached(priority: .userInitiated) {
             let outcome = entry.restore(on: LiveSystem())
             switch outcome {
-            case .done: ActivityModel.record(Activity(restored: entry, loaded: true))
-            case .backButNotLoaded: ActivityModel.record(Activity(restored: entry, loaded: false))
+            case .done, .backButNotLoaded, .backAndStillOff: ActivityModel.record(Activity(restored: entry, outcome))
             case .cancelled, .failed: break
             }
             return outcome

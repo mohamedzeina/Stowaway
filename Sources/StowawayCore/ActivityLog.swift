@@ -50,10 +50,14 @@ public struct Activity: Sendable, Equatable, Codable, Identifiable {
                   ownerName: plan.ownerName)
     }
 
-    /// `loaded` is false when the plist went back but launchd wouldn't load it.
-    public init(restored entry: RemovedItem, loaded: Bool, date: Date = Date()) {
+    public init(restored entry: RemovedItem, _ outcome: RestoreOutcome, date: Date = Date()) {
+        let note: String? = switch outcome {
+        case .backButNotLoaded: "Back in place, but not loaded: it starts at the next login."
+        case .backAndStillOff: "Back in place, and still switched off, as it was when it was removed."
+        case .done, .cancelled, .failed: nil
+        }
         self.init(date: date, action: .restored, title: entry.title, label: entry.label, domain: entry.domain,
-                  ownerName: entry.ownerName, note: loaded ? nil : "Back in place, but not loaded: it starts at the next login.")
+                  ownerName: entry.ownerName, note: note)
     }
 }
 

@@ -75,6 +75,18 @@ import Testing
         #expect(RemovedItem.list(on: system).isEmpty)
     }
 
+    @Test func aSwitchedOffDaemonComesBackWithoutLoading() throws {
+        let system = try sandbox()
+        guard case .done = try daemon().removalPlan(userID: 501).get().perform(on: system, now: now) else {
+            Issue.record("not removed"); return
+        }
+        system.domains["system"] = "system = {\n\tdisabled services = {\n\t\t\"com.example.helper\" => disabled\n\t}\n}\n"
+        #expect(try #require(RemovedItem.list(on: system).first).restore(on: system) == .backAndStillOff)
+        #expect(system.contents(atPath: plist) == Data("<plist/>".utf8))
+        #expect(!system.launchctlCommands.contains { $0.first == "bootstrap" })
+        #expect(RemovedItem.list(on: system).isEmpty)
+    }
+
     @Test func aTamperedPlistIsNotPutBack() throws {
         let system = try sandbox()
         guard case .done = try daemon().removalPlan(userID: 501).get().perform(on: system, now: now),

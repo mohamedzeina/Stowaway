@@ -317,6 +317,9 @@ public enum RestoreOutcome: Sendable, Equatable {
     /// Back where it was, but launchd wouldn't load it now; it starts at
     /// the next login or restart.
     case backButNotLoaded(String)
+    /// Back where it was, and still switched off (SW-41), as it was when it
+    /// was removed: launchd won't load a disabled job, so it wasn't asked to.
+    case backAndStillOff
     /// The password prompt was cancelled: nothing changed.
     case cancelled
     case failed(String)
@@ -338,7 +341,10 @@ extension RemovedItem {
         if system.fileExists(atPath: originalPath) || system.destinationOfSymbolicLink(atPath: originalPath) != nil {
             return .failed("Something is already at \(originalPath), perhaps a new copy from its app, so nothing was changed.")
         }
-        if needsAdmin == true { return restoreAsAdministrator(stored: stored, folder: folder, on: system) }
+        // Switched off before it was removed: launchd still says so, and
+        // refuses to load it ("Input/output error"). Put it back as it was.
+        let stillOff = system.launchdDomain(domain).map(LaunchdDomain.parse)?.overrides[label] == false
+        if needsAdmin == true { return restoreAsAdministrator(stored: stored, folder: folder, load: !stillOff, on: system) }
         do {
             try system.createDirectory(atPath: (originalPath as NSString).deletingLastPathComponent)
             try system.moveItem(atPath: stored, toPath: originalPath)
@@ -346,6 +352,7 @@ extension RemovedItem {
             return .failed("It couldn't be moved back, so nothing was changed. \(error)")
         }
         clearEntry(folder: folder, on: system)
+        if stillOff { return .backAndStillOff }
         do {
             _ = try system.launchctl(["bootstrap", domain, originalPath])
         } catch let SystemError.failed(_, _, message) where message.contains("already loaded") {
@@ -356,31 +363,32 @@ extension RemovedItem {
         return .done
     }
 
-    private func restoreAsAdministrator(stored: String, folder: String, on system: System) -> RestoreOutcome {
+    private func restoreAsAdministrator(stored: String, folder: String, load: Bool, on system: System) -> RestoreOutcome {
         guard isAllowedSystemPlistPath(originalPath), isAllowedDomain(domain), isAllowedEntryID(id), let sha256,
               sha256.count == 64, sha256.allSatisfy(\.isHexDigit) else {
             return .failed("This entry doesn't look like one Stowaway made, so nothing was changed.")
         }
         do {
-            try system.runAsAdministrator(restoreScript(stored: stored, sha256: sha256))
+            try system.runAsAdministrator(restoreScript(stored: stored, sha256: sha256, load: load))
         } catch {
             if isCancelledPrompt(error) { return .cancelled }
             let back = system.fileExists(atPath: originalPath) || system.destinationOfSymbolicLink(atPath: originalPath) != nil
             guard back else { return .failed("It couldn't be moved back, so nothing was changed. \(error)") }
             return .backButNotLoaded("It's back in place and will start at the next restart, but launchd didn't load it now.")
         }
-        return .done
+        return load ? .done : .backAndStillOff
     }
 
     /// The root script for putting a system-wide item back. It checks, as
     /// root, everything it's about to trust: the paths, the domain, that the
     /// stored plist is a plain root-owned file and that its SHA-256 matches.
     /// Then it moves it back with the owner and mode launchd expects, clears
-    /// the entry, and loads it; a failed load exits with the marker.
-    func restoreScript(stored: String, sha256: String) -> String {
+    /// the entry, and loads it (unless it's switched off); a failed load
+    /// exits with the marker.
+    func restoreScript(stored: String, sha256: String, load: Bool = true) -> String {
         let original = shellQuoted(originalPath)
         let entryFolder = (stored as NSString).deletingLastPathComponent
-        return [
+        let lines = [
             "set -u",
             "owner_of() { /usr/bin/stat -f %u \"$1\"; }",
             "case \(original) in *'/../'*|*'/..') echo 'Unexpected path.' >&2; exit 2;; esac",
@@ -397,9 +405,10 @@ extension RemovedItem {
             "/bin/chmod 644 \(original)",
             "/bin/rm -f \(shellQuoted("\(entryFolder)/\(Self.noteName)"))",
             "/bin/rmdir \(shellQuoted(entryFolder))",
-            "out=$(/bin/launchctl bootstrap \(shellQuoted(domain)) \(original) 2>&1) || case \"$out\" in *'already loaded'*) ;; "
-                + "*) echo \"\(Self.notLoadedMarker) $out\" >&2; exit 4;; esac",
-        ].joined(separator: "\n")
+        ]
+        let loadLine = "out=$(/bin/launchctl bootstrap \(shellQuoted(domain)) \(original) 2>&1) || case \"$out\" in *'already loaded'*) ;; "
+            + "*) echo \"\(Self.notLoadedMarker) $out\" >&2; exit 4;; esac"
+        return (lines + (load ? [loadLine] : [])).joined(separator: "\n")
     }
 
     private func clearEntry(folder: String, on system: System) {

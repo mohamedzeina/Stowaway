@@ -168,6 +168,18 @@ import Testing
         #expect(system.launchctlCommands.isEmpty)
     }
 
+    @Test func aSwitchedOffItemComesBackSwitchedOff() throws {
+        // Switched off, then removed: launchd keeps the override, and won't
+        // load it ("Bootstrap failed: 5: Input/output error").
+        let (system, entry) = try removed()
+        system.setLaunchdDomain("gui/501", "gui/501 = {\n\tdisabled services = {\n\t\t\"org.example.sync\" => disabled\n\t}\n}\n")
+        system.failLaunchctl("bootstrap", with: "Bootstrap failed: 5: Input/output error")
+        #expect(entry.restore(on: system) == .backAndStillOff)
+        #expect(system.fileExists(atPath: plist))
+        #expect(!system.launchctlCommands.contains { $0.first == "bootstrap" })
+        #expect(RemovedItem.list(on: system).isEmpty)
+    }
+
     @Test func alreadyLoadedCountsAsDone() throws {
         let (system, entry) = try removed()
         system.failLaunchctl("bootstrap", with: "Bootstrap failed: service already loaded")

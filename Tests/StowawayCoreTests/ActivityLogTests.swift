@@ -38,9 +38,10 @@ import Testing
         let entry = RemovedItem(id: "e", label: "com.example.helper", title: "Helper",
                                 originalPath: "/Library/LaunchDaemons/com.example.helper.plist", domain: "system",
                                 removedAt: Date(), needsAdmin: true, sha256: nil)
-        #expect(Activity(restored: entry, loaded: true).note == nil)
-        #expect(Activity(restored: entry, loaded: false).note?.contains("next login") == true)
-        #expect(Activity(restored: entry, loaded: true).actionName == "Restored")
+        #expect(Activity(restored: entry, .done).note == nil)
+        #expect(Activity(restored: entry, .backButNotLoaded("")).note?.contains("next login") == true)
+        #expect(Activity(restored: entry, .backAndStillOff).note?.contains("still switched off") == true)
+        #expect(Activity(restored: entry, .done).actionName == "Restored")
     }
 
     @Test func keepsOnlyTheNewest() throws {
@@ -85,7 +86,7 @@ import Testing
         #expect(Activity(removal).ownerName == "Lantern")
         let entry = RemovedItem(id: "e", label: "a", title: "Helper", originalPath: "/p.plist", domain: "gui/501",
                                 removedAt: Date(), needsAdmin: nil, sha256: nil, ownerName: "Lantern")
-        #expect(Activity(restored: entry, loaded: true).ownerName == "Lantern")
+        #expect(Activity(restored: entry, .done).ownerName == "Lantern")
         // Logs written before owners were kept still read.
         let old = Data(#"[{"action":"removed","date":"2027-01-15T08:00:00Z","domain":"gui/501","label":"a","title":"Helper"}]"#.utf8)
         try system.writeFile(old, atPath: file)
