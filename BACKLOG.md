@@ -194,12 +194,11 @@ Done when the user can remove an unwanted item and get it back if something brea
     - 10 tests (`RemovalTests`): the fake, plus the live file calls in a temporary folder.
   - *Still to check:* with restore (SW-47) in, Mohamed removes and restores an item he picks.
 - [~] **SW-43 Remove a system-wide item** with the admin prompt from SW-40.
-  - *So far:* `RemovalPlan` now covers items in `/Library/LaunchDaemons` and `/Library/LaunchAgents` (`needsAdmin`).
-    - **Remove:** Stowaway writes the note in the Removed folder as the user, then one `osascript … with administrator privileges` script stops the item (`bootout system/<label>`, or `gui/<uid>/<label>` for agents for every user) and moves the plist into the entry with `mv`. It refuses if anything is already there.
-    - **Cancel or failure:** a cancelled prompt changes nothing and removes the note. A failed script says whether anything moved.
-    - **Restore:** for these items it's one prompt too. It refuses if the old path is taken, then runs `mkdir -p`, `mv` back, `chown root:wheel` and `chmod 644` (what launchd expects of `/Library` plists), then `bootstrap`. A failed load after the move reports "back but not loaded".
-    - **Older notes:** notes from before this have no `needsAdmin` and restore as the user.
-    - 8 tests (`SystemWideRemovalTests`): the fake stands in for root, and the two scripts run through a real `sh` in a temporary folder, with stand-ins for launchctl and chown.
+  - *So far:* `RemovalPlan` covers plists directly in `/Library/LaunchDaemons` and `/Library/LaunchAgents` (`needsAdmin`). Links into an app are refused: removing the app removes those.
+    - **A root-owned store:** system-wide removals go to `/Library/Application Support/Stowaway/Removed` (root:wheel, 755: readable, so the window lists them without a password). The first version kept them in the user's folder; a security review pointed out that malware running as the user could then edit the note or the plist and have root put anything anywhere. One root script checks the source path, stops the item, moves the plist, records its SHA-256, and writes the note itself.
+    - **Restore:** one prompt. Before trusting anything, the root script checks the destination (directly in one of the two folders, no `..`), the domain (`system` or `gui/<digits>`), and that the stored plist is a plain root-owned file whose SHA-256 matches. Then it moves it back, sets root:wheel and 644, clears the entry and runs `bootstrap`.
+    - **Listing:** a note in the user's folder that claims to need root is ignored. A cancelled prompt changes nothing.
+    - 11 tests (`SystemWideRemovalTests`). They run against `SandboxSystem`, which maps every path into a temporary folder and runs the real root scripts in `sh`, with stand-ins only for launchctl, chown and the root-owner check. They cover a tampered plist, a stored file not owned by root, a forged note in the user's folder, odd paths and domains, and a planted link.
   - *Still to check:* Mohamed removes and restores one system-wide item he picks, with the password.
 - [x] **SW-44 Guard rails.** Refuse Apple's items and anything SIP protects; warn for items whose owner app is still installed; say what will stop working before confirming.
   - *Done:* `StowawayCore/GuardRails.swift`.
