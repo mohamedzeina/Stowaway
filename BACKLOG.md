@@ -216,7 +216,7 @@ Done when the user can remove an unwanted item and get it back if something brea
     - **Window:** the detail pane shows a note (`BackgroundItem.appNote`): "It's part of Lantern, which registers it again whenever it runs… to get rid of it, remove Lantern", with Show Lantern in Finder. For an app that opens at login, Open Login Items Settings. No note once the app is gone: the left-behind warning covers that.
     - 9 tests (`InsideAppTests`).
   - *Checked by Mohamed (2026-12-09):* switched an item inside an app off and back on from the window. Afterwards launchd lists Spotify's Startup Helper (`managed_by = com.apple.xpc.ServiceManagement`) as enabled and loaded, as before.
-  - *Also checked by Mohamed:* switched Spotify's Startup Helper off and pressed Reload: it showed Off, and launchd listed it as disabled and not loaded. Later, with Spotify open, it was enabled and loaded again. Still to confirm: was that Mohamed switching it back on, or Spotify re-registering it? If it was Spotify, the note has to stop saying the item stays off.
+  - *Also checked by Mohamed:* switched Spotify's Startup Helper off and pressed Reload: it showed Off, and launchd listed it as disabled and not loaded. Mohamed then switched it back on from the window, and launchd listed it as enabled and loaded, with Spotify open.
 - [ ] **SW-46 Stale records spike.** Find out whether a single orphaned BTM record can be cleared without `sfltool resetbtm`. If not, explain the reset clearly and let the user choose it.
 - [x] **SW-47 Undo.** A "Removed" list with restore: move the plist back and `launchctl bootstrap` it.
   - *So far:* `RemovedItem.list` reads the Removed folder (newest first; an entry with no readable note or no plist is skipped). `RemovedItem.restore`:
