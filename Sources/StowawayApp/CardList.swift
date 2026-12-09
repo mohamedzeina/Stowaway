@@ -10,11 +10,9 @@ struct CardList: View {
     let itemIDs: [BackgroundItem.ID]
     let total: Int
     let isFiltering: Bool
-    let removed: [RemovedItem]
     @Binding var selection: BackgroundItem.ID?
     let showEverything: () -> Void
     let requestChange: (BackgroundItem, ChangeKind) -> Void
-    let restore: (RemovedItem) -> Void
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -25,9 +23,6 @@ struct CardList: View {
                                   showEverything: showEverything)
                     ForEach(inventory.groups) { group in
                         GroupCard(group: group, selection: $selection, requestChange: requestChange)
-                    }
-                    if !removed.isEmpty && !isFiltering {
-                        RemovedCard(removed: removed, restore: restore)
                     }
                     if !inventory.launchdProblems.isEmpty {
                         IgnoredFilesCard(problems: inventory.launchdProblems)
@@ -247,58 +242,6 @@ struct OwnerIcon: View {
         case nil: "questionmark.square.dashed"
         }
         return NSImage(systemSymbolName: symbol, accessibilityDescription: nil) ?? NSImage()
-    }
-}
-
-/// What Stowaway removed, each with Restore (SW-47).
-struct RemovedCard: View {
-    let removed: [RemovedItem]
-    let restore: (RemovedItem) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
-                Image(systemName: "arrow.uturn.backward.circle")
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
-                    .frame(width: 26)
-                    .accessibilityHidden(true)
-                Text("Removed by Stowaway")
-                    .font(.headline)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            ForEach(removed) { entry in
-                Divider().padding(.leading, 14)
-                RemovedRow(title: entry.title, removedAt: entry.removedAt, originalPath: entry.originalPath) {
-                    restore(entry)
-                }
-            }
-        }
-        .card()
-    }
-}
-
-struct RemovedRow: View {
-    let title: String
-    let removedAt: Date
-    let originalPath: String
-    let restore: () -> Void
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Text(title)
-                .lineLimit(1)
-            Spacer(minLength: 12)
-            Text(removedAt, format: .relative(presentation: .named))
-                .foregroundStyle(.secondary)
-            Button("Restore", action: restore)
-                .help("Move its plist back to \(originalPath) and load it again")
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 9)
-        .accessibilityElement(children: .combine)
     }
 }
 

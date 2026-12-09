@@ -42,9 +42,8 @@ struct ContentView: View {
         Group {
             if let inventory = model.inventory, let visible = model.visible {
                 CardList(inventory: visible, itemIDs: model.visibleItemIDs, total: inventory.items.count,
-                         isFiltering: model.filter.isActive, removed: model.removed, selection: $selection,
-                         showEverything: { confirmingEverything = true }, requestChange: requestChange,
-                         restore: restore)
+                         isFiltering: model.filter.isActive, selection: $selection,
+                         showEverything: { confirmingEverything = true }, requestChange: requestChange)
                     .inspector(isPresented: $showingDetails) {
                         DetailPane(item: selectedItem, owner: model.owner(of: selection), requestChange: requestChange)
                             .inspectorColumnWidth(min: 300, ideal: 360, max: 520)
@@ -60,6 +59,9 @@ struct ContentView: View {
             ToolbarItemGroup {
                 FilterMenu(filter: $model.filter)
                 if model.isReading { ProgressView().controlSize(.small) }
+                if !model.removed.isEmpty {
+                    RemovedButton(removed: model.removed, restore: restore)
+                }
                 Button {
                     showingDetails.toggle()
                 } label: {

@@ -216,7 +216,7 @@ Done when the user can remove an unwanted item and get it back if something brea
     - refuses if something is already at the old path, for example a new copy from its app, so nothing is overwritten;
     - recreates the folder if it's gone and moves the plist back;
     - clears the entry, then runs `launchctl bootstrap <domain> <path>`. "Already loaded" counts as done. If the load fails, it says the item is back and will start at the next login.
-  - The window has a "Removed by Stowaway" section at the end of the list, with a Restore button on each entry. The welcome text now describes removal in the present tense, and its version went to 2, so it shows once more.
+  - The window shows a "Removed" button in the toolbar, with the count, whenever something was removed (moved out of the list of what runs on 2026-12-09, at Mohamed's request). It opens a popover with each entry, when it was removed, and Restore ("Restore…" when it needs the password). The welcome text now describes removal in the present tense, and its version went to 2, so it shows once more.
   - 6 tests (`RestoreTests`).
   - *Checked by hand:* a made-up entry in the real Removed folder was read without errors, then deleted. The section sits below the fold, so the screenshot didn't reach it.
   - *Checked by Mohamed (2026-12-09):* restored both a user agent and a system daemon.
