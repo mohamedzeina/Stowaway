@@ -38,6 +38,8 @@ final class AppModel {
     private(set) var isReading = false
     /// What Stowaway removed and can put back (SW-47), newest first.
     private(set) var removed: [RemovedItem] = []
+    /// What Stowaway changed and when (SW-48), newest first.
+    private(set) var activity: [Activity] = []
 
     /// Whether the user asked for the full list; reloading keeps the choice.
     private var wantsEverything = false
@@ -52,6 +54,7 @@ final class AppModel {
         }.value
         inventory = result
         removed = await Task.detached { RemovedItem.list(on: LiveSystem()) }.value
+        activity = await Task.detached { ActivityLog.read(on: LiveSystem()) }.value
         // A cancelled or failed dump falls back to the folders (SW-16):
         // don't ask again on the next reload.
         if result.dumpProblem != nil { wantsEverything = false }
@@ -60,9 +63,13 @@ final class AppModel {
     /// Switch an item off or on (SW-41), then read the list again so it
     /// shows what launchd now says. Runs off the main thread: a daemon waits
     /// for the administrator password prompt.
-    func perform(_ plan: SwitchPlan) async -> SwitchOutcome {
+    func perform(_ plan: SwitchPlan, title: String) async -> SwitchOutcome {
         isReading = true
-        let outcome = await Task.detached(priority: .userInitiated) { plan.perform(on: LiveSystem()) }.value
+        let outcome = await Task.detached(priority: .userInitiated) {
+            let outcome = plan.perform(on: LiveSystem())
+            if outcome == .done { ActivityModel.record(Activity(plan, title: title)) }
+            return outcome
+        }.value
         isReading = false
         await read()
         return outcome
@@ -71,7 +78,15 @@ final class AppModel {
     /// Put a removed item back (SW-47), then read again.
     func restore(_ entry: RemovedItem) async -> RestoreOutcome {
         isReading = true
-        let outcome = await Task.detached(priority: .userInitiated) { entry.restore(on: LiveSystem()) }.value
+        let outcome = await Task.detached(priority: .userInitiated) {
+            let outcome = entry.restore(on: LiveSystem())
+            switch outcome {
+            case .done: ActivityModel.record(Activity(restored: entry, loaded: true))
+            case .backButNotLoaded: ActivityModel.record(Activity(restored: entry, loaded: false))
+            case .cancelled, .failed: break
+            }
+            return outcome
+        }.value
         isReading = false
         await read()
         return outcome
@@ -80,9 +95,21 @@ final class AppModel {
     /// Remove a user's item into the Removed folder (SW-42), then read again.
     func perform(_ plan: RemovalPlan) async -> RemovalOutcome {
         isReading = true
-        let outcome = await Task.detached(priority: .userInitiated) { plan.perform(on: LiveSystem()) }.value
+        let outcome = await Task.detached(priority: .userInitiated) {
+            let outcome = plan.perform(on: LiveSystem())
+            if case .done = outcome { ActivityModel.record(Activity(plan)) }
+            return outcome
+        }.value
         isReading = false
         await read()
         return outcome
+    }
+}
+
+/// Writing to the activity log (SW-48). The change has already happened,
+/// so a log that can't be written mustn't undo or hide it.
+enum ActivityModel {
+    static func record(_ activity: Activity) {
+        try? ActivityLog.record(activity, on: LiveSystem())
     }
 }

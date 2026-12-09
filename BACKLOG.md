@@ -227,7 +227,13 @@ Done when the user can remove an unwanted item and get it back if something brea
   - 6 tests (`RestoreTests`).
   - *Checked by hand:* a made-up entry in the real Removed folder was read without errors, then deleted. The section sits below the fold, so the screenshot didn't reach it.
   - *Checked by Mohamed (2026-12-09):* restored both a user agent and a system daemon.
-- [ ] **SW-48 Activity log.** What Stowaway changed and when.
+- [~] **SW-48 Activity log.** What Stowaway changed and when.
+  - *So far:* `ActivityLog` (`StowawayCore/ActivityLog.swift`) keeps `Activity` entries in `~/Library/Application Support/Stowaway/Activity.json`: newest first, at most 500. Each has the date, action (switched off, switched on, removed, restored), title, label, domain, and a note when a restore came back but didn't load.
+    - Only changes that happened are recorded: a cancelled password prompt or a failure isn't. Writing the log can't undo or hide the change it records.
+    - A log that can't be read is kept beside the new one as `Activity.json.unreadable`. Nothing acts on the log; root never reads it.
+    - **Window:** a History button in the toolbar (shown once anything was changed) opens a popover: each change with its icon, the item, and "Switched off 5 minutes ago".
+    - 6 tests (`ActivityLogTests`).
+  - *Still to check:* Mohamed switches something off and on, and sees both in History.
 
 ## M5 Watching (stretch)
 
